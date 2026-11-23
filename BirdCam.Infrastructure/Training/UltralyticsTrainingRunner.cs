@@ -728,7 +728,8 @@ public sealed partial class UltralyticsTrainingRunner : ITrainingRunner, IDispos
                 GetInt(root, "threads", Environment.ProcessorCount),
                 GetString(root, "ultralytics_error") ?? GetString(root, "torch_error"),
                 GetString(root, "gpu"),
-                GetString(root, "hip"));
+                GetString(root, "hip"),
+                GetString(root, "timm"));
         }
         catch (OperationCanceledException)
         {
@@ -902,7 +903,8 @@ public sealed partial class UltralyticsTrainingRunner : ITrainingRunner, IDispos
         int CpuThreads,
         string? Error,
         string? GpuName = null,
-        string? HipVersion = null)
+        string? HipVersion = null,
+        string? TimmVersion = null)
     {
         public TrainingEnvironment ToEnvironment()
         {
@@ -928,7 +930,8 @@ public sealed partial class UltralyticsTrainingRunner : ITrainingRunner, IDispos
                 CpuThreads > 0 ? CpuThreads : Environment.ProcessorCount,
                 message,
                 GpuName ?? string.Empty,
-                HipVersion ?? string.Empty);
+                HipVersion ?? string.Empty,
+                TimmVersion ?? string.Empty);
         }
     }
 
@@ -998,7 +1001,7 @@ public sealed partial class UltralyticsTrainingRunner : ITrainingRunner, IDispos
     private const string PythonProbeScript = """
 import json, os, platform, sys
 info = {"executable": sys.executable, "python": platform.python_version(), "threads": os.cpu_count() or 0,
-        "torch": None, "ultralytics": None, "cuda": False, "gpu": None, "hip": None}
+        "torch": None, "ultralytics": None, "cuda": False, "gpu": None, "hip": None, "timm": None}
 try:
     import torch
     info["torch"] = torch.__version__
@@ -1013,6 +1016,11 @@ try:
     info["ultralytics"] = ultralytics.__version__
 except Exception as exc:
     info["ultralytics_error"] = str(exc)
+try:
+    import timm
+    info["timm"] = timm.__version__
+except Exception:
+    pass
 print("BIRDCAM:JSON:" + json.dumps(info, ensure_ascii=False))
 """;
 }

@@ -49,6 +49,7 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<GalleryViewModel>();
         builder.Services.AddSingleton<DatasetViewModel>();
         builder.Services.AddSingleton<TrainingViewModel>();
+        builder.Services.AddSingleton<SpeciesViewModel>();
         builder.Services.AddSingleton<SettingsViewModel>();
         builder.Services.AddSingleton<MainViewModel>();
         builder.Services.AddSingleton<MainWindow>();
@@ -62,6 +63,20 @@ public partial class App : System.Windows.Application
 
             var detector = _host.Services.GetRequiredService<IDetector>();
             await detector.InitializeAsync();
+
+            var speciesClassifier = _host.Services.GetRequiredService<ISpeciesClassifier>();
+            await speciesClassifier.InitializeAsync();
+
+            if (e.Args.Contains("--species-check", StringComparer.OrdinalIgnoreCase))
+            {
+                var speciesCode = await Diagnostics.SpeciesCheckRunner.RunAsync(
+                    _host.Services,
+                    layout,
+                    settingsProvider.Current,
+                    e.Args);
+                Shutdown(speciesCode);
+                return;
+            }
 
             if (e.Args.Contains("--training-check", StringComparer.OrdinalIgnoreCase))
             {

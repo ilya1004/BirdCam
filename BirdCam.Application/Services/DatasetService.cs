@@ -57,6 +57,7 @@ public sealed class DatasetService : IDatasetService
                 cancellationToken);
         }
 
+        var bestBird = birds.OrderByDescending(bird => bird.Confidence).FirstOrDefault();
         var sample = new DatasetSample
         {
             ImagePath = imagePath,
@@ -65,6 +66,7 @@ public sealed class DatasetService : IDatasetService
             BirdCount = birds.Count,
             MaxConfidence = birds.Count > 0 ? birds.Max(bird => bird.Confidence) : 0d,
             Source = source,
+            Species = bestBird?.Species is { IsUnknown: false } prediction ? prediction.Label : null,
             CreatedAtUtc = _timeProvider.GetUtcNow()
         };
 

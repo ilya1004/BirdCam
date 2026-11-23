@@ -6,6 +6,7 @@ using BirdCam.Infrastructure.Go2Rtc;
 using BirdCam.Infrastructure.Persistence;
 using BirdCam.Infrastructure.Persistence.Repositories;
 using BirdCam.Infrastructure.Recording;
+using BirdCam.Infrastructure.Species;
 using BirdCam.Infrastructure.Storage;
 using BirdCam.Infrastructure.Telegram;
 using BirdCam.Infrastructure.Training;
@@ -37,9 +38,12 @@ public static class DependencyInjection
 
         services.AddSingleton<IFrameSource, OpenCvFrameSource>();
         services.AddSingleton<IDetector, OnnxBirdDetector>();
+        services.AddSingleton<ISpeciesClassifier, OnnxSpeciesClassifier>();
         services.AddSingleton<IGo2RtcManager, Go2RtcManager>();
         services.AddSingleton<ITrainingDataService, TrainingDataService>();
         services.AddSingleton<ITrainingRunner, UltralyticsTrainingRunner>();
+        services.AddSingleton<ISpeciesDatasetService, SpeciesDatasetService>();
+        services.AddSingleton<ISpeciesTrainingRunner, SpeciesTrainingRunner>();
 
         return services;
     }

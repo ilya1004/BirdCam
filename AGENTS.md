@@ -15,6 +15,8 @@ BirdCam — Windows-приложение (WPF, .NET 10) для наблюден�
 - фото/видео могут отправляться в Telegram;
 - на вкладке «Обучение» датасет дообучается через ultralytics, а `best.onnx`
   устанавливается как активная модель;
+- на вкладке «Виды» кропы размечаются по видам, обучается EfficientNet-B2 и
+  подключается как второй этап — классификатор вида;
 - go2rtc запускается и останавливается вместе с приложением.
 
 Пользовательский интерфейс и сообщения — на русском, код и имена — на английском.
@@ -33,13 +35,14 @@ dotnet run --project BirdCam.UI
 - ffmpeg (winget-версия находится автоматически, путь можно задать в настройках);
 - go2rtc (`go2rtc.exe`; приложение умеет запускать его само);
 - ONNX-модель в `models/` — веса в репозиторий не коммитятся;
-- для обучения — Python 3.12/3.13 с `ultralytics`, `onnx`, `onnxslim`, `onnxruntime`
-  (`.tools\venv` или `training\venv`; путь можно задать в настройках);
+- для обучения — Python 3.12/3.13 с `ultralytics`, `onnx`, `onnxslim`, `onnxruntime`,
+  `timm`, `scikit-learn`, `onnxscript` (`.tools\venv` или `training\venv`;
+  путь можно задать в настройках);
 - для GPU AMD — ROCm-сборка PyTorch в `.tools\rocm-venv`:
   `torch[device-gfx1101]` из `https://stable.repo.amd.com/rocm/whl-next/`.
 
 Данные и логи: `%LOCALAPPDATA%\BirdCam\`
-(`settings.json`, `birdcam.db`, `media\`, `dataset\`, `training\`, `models\`, `logs\`).
+(`settings.json`, `birdcam.db`, `media\`, `dataset\`, `training\`, `species\`, `models\`, `logs\`).
 
 ## 3. Структура решения
 
@@ -47,8 +50,8 @@ dotnet run --project BirdCam.UI
 |---|---|---|
 | `BirdCam.Domain` | Domain | сущности, enum'ы, `VideoFrame`, `BoundingBox`; без внешних зависимостей |
 | `BirdCam.Application` | Application | интерфейсы, сценарии, настройки, letterbox/NMS, YOLO-разметка; без OpenCV/EF/Telegram |
-| `BirdCam.Infrastructure` | Infrastructure | OpenCV, ONNX Runtime, EF Core + SQLite, ffmpeg, Telegram.Bot, go2rtc, запуск ultralytics, JSON-настройки, логи |
-| `BirdCam.UI` | UI | WPF + MVVM (CommunityToolkit.Mvvm), DI через Generic Host, страницы и ViewModels, вкладка обучения |
+| `BirdCam.Infrastructure` | Infrastructure | OpenCV, ONNX Runtime, EF Core + SQLite, ffmpeg, Telegram.Bot, go2rtc, запуск ultralytics, EfficientNet-B2, JSON-настройки, логи |
+| `BirdCam.UI` | UI | WPF + MVVM (CommunityToolkit.Mvvm), DI через Generic Host, страницы и ViewModels, вкладки обучения и видов |
 | `BirdCam.Tests` | Tests | xUnit-тесты чистой логики (без камеры и сети), сплита датасета и разбора ONNX-метаданных |
 
 Ключевые файлы:
@@ -62,11 +65,18 @@ dotnet run --project BirdCam.UI
 - `BirdCam.Infrastructure/Training/TrainingDataService.cs` — аудит датасета и train/val;
 - `BirdCam.Infrastructure/Training/UltralyticsTrainingRunner.cs` — Python-процесс обучения;
 - `BirdCam.Infrastructure/Training/TrainingScript.cs` — встроенный `train.py`;
+- `BirdCam.Infrastructure/Species/OnnxSpeciesClassifier.cs` — EfficientNet-B2 ONNX + DirectML;
+- `BirdCam.Infrastructure/Species/SpeciesDatasetService.cs` — папки видов и train/val;
+- `BirdCam.Infrastructure/Species/SpeciesTrainingRunner.cs` — Python-обучение классификатора;
+- `BirdCam.Infrastructure/Species/SpeciesTrainingScript.cs` — встроенный `species/train.py`;
+- `BirdCam.Application/Services/SpeciesTrainingService.cs` — сценарий видов;
 - `BirdCam.UI/ViewModels/TrainingViewModel.cs` — вкладка «Обучение»;
+- `BirdCam.UI/ViewModels/SpeciesViewModel.cs` — вкладка «Виды»;
 - `BirdCam.UI/ViewModels/SettingsViewModel.cs` — сохранение настроек;
 - `BirdCam.UI/Views/*.xaml` — страницы;
-- `docs/training.md` — гайд по обучению (локально, вручную, Colab);
-- `docs/training-colab.ipynb` — готовый блокнот Colab.
+- `docs/training.md` — гайд по обучению детектора (локально, вручную, Colab);
+- `docs/training-colab.ipynb` — готовый блокнот Colab;
+- `docs/species.md` — гайд по разметке кропов и EfficientNet-B2.
 
 ## 4. Архитектурные правила
 
@@ -100,6 +110,20 @@ dotnet run --project BirdCam.UI
 13. Python ищется в настройках, `training/venv`, `training/rocm-venv`, `.tools/rocm-venv`,
     `.tools/venv` (вверх по дереву от exe), PATH и `py -3.13`. GPU-окружение
     предпочтительнее CPU; не хардкодить путь к `.tools`.
+14. Классификатор вида — второй этап после детектора: `ISpeciesClassifier`
+    (`OnnxSpeciesClassifier`) получает `VideoFrame` + `BoundingBox`, делает кроп
+    с `Expand(0.15)`, resize 260×260, ImageNet-нормализацию и softmax. Вход
+    модели — `[1,3,260,260]`, выход — `[1,N]` логитов; порог — `Species.ConfidenceThreshold`.
+15. Данные видов: `species/crops/<вид>` (разметка), `species/unlabeled` (очередь),
+    `species/dataset/train|val` (сплит), `species/runs`, `species/logs`.
+    Минимум 2 вида и 10 кропов на вид; `EfficientNet-B2` обучается через
+    `SpeciesTrainingRunner`/`SpeciesTrainingScript.cs` на timm.
+16. ONNX классификатора должен быть **одним файлом**: после `torch.onnx.export`
+    `train.py` делает `onnx.save_model(..., save_as_external_data=False)` и удаляет
+    `best.onnx.data`. Имена классов пишутся в metadata `names` и `labels.json`.
+17. Детектор для сбора видов должен быть видонезависимым (COCO `yolo26m`, класс `14`
+    или bird-детектор). Одноклассовая модель «синица» не увидит другие виды;
+    не обещать multi-class сбор с ней.
 
 ## 5. Соглашения кода
 
@@ -127,10 +151,15 @@ BirdCam.UI.exe --training-check                     # датасет + Python/ul
 BirdCam.UI.exe --training-check --training-smoke     # одна эпоха 320px, проверка тракта
 BirdCam.UI.exe --training-check --training-ui --epochs 1 --imgsz 320 --batch 4 --workers 0
 BirdCam.UI.exe --training-check --install C:\path\best.onnx
+BirdCam.UI.exe --species-check
+BirdCam.UI.exe --species-check --species-train-smoke --epochs 3 --batch 16
+BirdCam.UI.exe --species-check --classify C:\path\crop.jpg
+BirdCam.UI.exe --species-check --detect-classify C:\path\frame.jpg
+BirdCam.UI.exe --species-check --install C:\path\species.onnx
 ```
 
 Результаты: `%LOCALAPPDATA%\BirdCam\logs\smoke.log`, `ui-smoke.log`, `training-check.log`,
-`training-ui.log`, `birdcam-YYYYMMDD.log`.
+`training-ui.log`, `species-check.log`, `birdcam-YYYYMMDD.log`.
 
 `run-quiet.cmd` задаёт `OPENCV_FFMPEG_LOGLEVEL=8` и `OPENCV_FFMPEG_CAPTURE_OPTIONS=rtsp_transport;tcp`
 **до** запуска процесса: OpenCV читает их при загрузке нативной библиотеки, поэтому из кода
@@ -145,8 +174,13 @@ BirdCam.UI.exe --training-check --install C:\path\best.onnx
 5. Если затронуто обучение — `--training-check`; для изменений раннера —
    `--training-check --training-ui --epochs 1 --imgsz 320 --batch 4 --workers 0`
    (полные 40 эпох в проверку не запускать).
-6. Если менялось поведение — обновить `README.md`; для обучения — `docs/training.md`.
-7. Не коммитить `models/`, `.tools/`, `bin/`, `obj/`, `settings.json`, `*.db`.
+6. Если затронут классификатор видов — `--species-check`,
+   `--species-check --species-train-smoke --epochs 3`, затем
+   `--species-check --detect-classify C:\temp\frame.jpg`; для UI — `--ui-smoke`
+   и `--screenshot species`.
+7. Если менялось поведение — обновить `README.md`; для обучения детектора —
+   `docs/training.md`, для видов — `docs/species.md`.
+8. Не коммитить `models/`, `.tools/`, `bin/`, `obj/`, `settings.json`, `*.db`.
 
 ## 8. Частые грабли
 
@@ -186,6 +220,26 @@ BirdCam.UI.exe --training-check --install C:\path\best.onnx
   а не многоклассовая модель. Не утверждать, что модель различает другие виды.
 - **Пустые labels.** Пропускаются при сплите; в датасете могут быть битые HEVC-кадры
   (серый шум) — это нормально, обучение их не берёт.
+- **Классификатор видов: минимум 2 класса.** С одним классом softmax всегда 1.0;
+  `SpeciesDatasetAudit.CanTrain` требует ≥2 вида и ≥10 кропов на вид. «Фон»
+  не считать видом птицы.
+- **EfficientNet-B2: вход 260×260.** Не менять размер без переобучения: C# и
+  `train.py` используют 260, ImageNet mean/std, `Resize` (без center crop) на val.
+- **ONNX classifier и external data.** `torch.onnx.export` может создать
+  `best.onnx.data`; `train.py` обязан сохранить одним файлом. Иначе установка
+  скопирует только `.onnx` и модель не загрузится.
+- **timm/onnxscript.** Для обучения классификатора нужны `timm`, `scikit-learn`
+  и `onnxscript`; `onnxruntime` — для инференса. Проверять
+  `--species-check` (поле `timm`), а не только `--training-check`.
+- **Детектор для видов.** С одноклассовой «синицей» другие виды не детектируются.
+  Для сбора — COCO `yolo26m.onnx`, `birdClassIds=14`; классификатор — отдельно.
+- **Порог вида.** При низком пороге появляются ложные виды, при высоком — «вид
+  не определён». Не менять дефолт 0.6 без проверки на новых кропах.
+- **Классы в metadata.** Порядок `ImageFolder` алфавитный; C# читает `names` из
+  ONNX, а `labels.json` использовать для UI/установки. Не полагаться на порядок
+  папок при ручном экспорте.
+- **GPU и AMP.** Классификатор тоже обучается на ROCm; `use_amp=False` для
+  Windows/HIP. Не включать AMP «для скорости» без проверки метрик.
 
 ## 9. Git
 

@@ -1,0 +1,97 @@
+using BirdCam.Application.Species;
+using BirdCam.Application.Training;
+using BirdCam.Domain.ValueObjects;
+
+namespace BirdCam.Application.Abstractions;
+
+/// <summary>Второй этап: классификация вида по кропу, найденному детектором.</summary>
+public interface ISpeciesClassifier
+{
+    bool IsAvailable { get; }
+
+    string Status { get; }
+
+    Task InitializeAsync(CancellationToken cancellationToken = default);
+
+    Task<SpeciesPrediction?> ClassifyAsync(
+        VideoFrame frame,
+        BoundingBox box,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>Разметка кропов по видам и подготовка train/val для EfficientNet.</summary>
+public interface ISpeciesDatasetService
+{
+    string UnlabeledDirectory { get; }
+
+    string ClassesDirectory { get; }
+
+    Task<int> ImportCropsAsync(CancellationToken cancellationToken = default);
+
+    Task<SpeciesDatasetAudit> AuditAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<SpeciesCrop>> GetUnlabeledAsync(
+        int limit = 1,
+        CancellationToken cancellationToken = default);
+
+    Task AddClassAsync(string name, CancellationToken cancellationToken = default);
+
+    Task AssignAsync(string fileName, string species, CancellationToken cancellationToken = default);
+
+    Task SkipAsync(string fileName, CancellationToken cancellationToken = default);
+
+    Task<SpeciesSplitResult> PrepareSplitAsync(
+        double validationPercent,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>Python-обучение EfficientNet-B2 и экспорт в ONNX.</summary>
+public interface ISpeciesTrainingRunner
+{
+    Task<TrainingEnvironment> DetectEnvironmentAsync(CancellationToken cancellationToken = default);
+
+    Task<TrainingResult> TrainAsync(
+        SpeciesTrainingOptions options,
+        IProgress<TrainingProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+
+    Task<string> InstallModelAsync(
+        string onnxPath,
+        string fileName,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>Сценарий классификатора вида: разметка, обучение, установка.</summary>
+public interface ISpeciesTrainingService
+{
+    string SpeciesDirectory { get; }
+
+    Task<int> ImportCropsAsync(CancellationToken cancellationToken = default);
+
+    Task<SpeciesDatasetAudit> AuditAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<SpeciesCrop>> GetUnlabeledAsync(
+        int limit = 1,
+        CancellationToken cancellationToken = default);
+
+    Task AddClassAsync(string name, CancellationToken cancellationToken = default);
+
+    Task AssignAsync(string fileName, string species, CancellationToken cancellationToken = default);
+
+    Task SkipAsync(string fileName, CancellationToken cancellationToken = default);
+
+    Task<SpeciesSplitResult> PrepareSplitAsync(
+        double validationPercent,
+        CancellationToken cancellationToken = default);
+
+    Task<TrainingEnvironment> DetectEnvironmentAsync(CancellationToken cancellationToken = default);
+
+    Task<TrainingResult> TrainAsync(
+        SpeciesTrainingOptions options,
+        IProgress<TrainingProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+
+    Task<SpeciesModelInstallResult> InstallAsync(
+        string onnxPath,
+        CancellationToken cancellationToken = default);
+}

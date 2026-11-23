@@ -14,6 +14,7 @@ public static class DependencyInjection
         services.AddSingleton<MediaLibraryService>();
         services.AddSingleton<IBirdWatcher, BirdWatcher>();
         services.AddSingleton<ITrainingService, TrainingService>();
+        services.AddSingleton<ISpeciesTrainingService, SpeciesTrainingService>();
 
         return services;
     }

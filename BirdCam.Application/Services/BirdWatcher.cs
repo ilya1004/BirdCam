@@ -16,6 +16,7 @@ public sealed class BirdWatcher : IBirdWatcher
 {
     private readonly IFrameSource _frames;
     private readonly IDetector _detector;
+    private readonly ISpeciesClassifier _speciesClassifier;
     private readonly IDatasetService _dataset;
     private readonly IDatasetRepository _datasetRepository;
     private readonly IDetectionRepository _detectionRepository;
@@ -34,6 +35,7 @@ public sealed class BirdWatcher : IBirdWatcher
     public BirdWatcher(
         IFrameSource frames,
         IDetector detector,
+        ISpeciesClassifier speciesClassifier,
         IDatasetService dataset,
         IDatasetRepository datasetRepository,
         IDetectionRepository detectionRepository,
@@ -45,6 +47,7 @@ public sealed class BirdWatcher : IBirdWatcher
     {
         _frames = frames;
         _detector = detector;
+        _speciesClassifier = speciesClassifier;
         _dataset = dataset;
         _datasetRepository = datasetRepository;
         _detectionRepository = detectionRepository;
@@ -164,8 +167,8 @@ public sealed class BirdWatcher : IBirdWatcher
                     }
                     else
                     {
-                        var best = birds.MaxBy(bird => bird.Confidence)!;
-                        _status = $"{best.Label}: {best.Confidence.ToString("P0", CultureInfo.CurrentCulture)}";
+                        var best = birds.MaxBy(bird => bird.DisplayConfidence)!;
+                        _status = $"{best.DisplayLabel}: {best.DisplayConfidence.ToString("P0", CultureInfo.CurrentCulture)}";
 
                         var now = _timeProvider.GetUtcNow();
                         var cooldown = TimeSpan.FromSeconds(Math.Max(1, settings.Detection.CooldownSeconds));
@@ -216,14 +219,30 @@ public sealed class BirdWatcher : IBirdWatcher
             return;
         }
 
-        var sample = await _dataset.AddAsync(frame, birds, DatasetSource.Auto, cancellationToken).ConfigureAwait(false);
+        var classifiedBirds = new List<DetectedBird>(birds.Count);
+        foreach (var bird in birds)
+        {
+            SpeciesPrediction? species = null;
+            if (_speciesClassifier.IsAvailable)
+            {
+                species = await _speciesClassifier
+                    .ClassifyAsync(frame, bird.Box, cancellationToken)
+                    .ConfigureAwait(false);
+            }
 
-        var records = birds
+            classifiedBirds.Add(species is null ? bird : bird with { Species = species });
+        }
+
+        var sample = await _dataset
+            .AddAsync(frame, classifiedBirds, DatasetSource.Auto, cancellationToken)
+            .ConfigureAwait(false);
+
+        var records = classifiedBirds
             .Select(bird => new DetectionRecord
             {
                 DatasetSampleId = sample.Id,
-                Label = bird.Label,
-                Confidence = bird.Confidence,
+                Label = bird.DisplayLabel,
+                Confidence = bird.DisplayConfidence,
                 X = bird.Box.X,
                 Y = bird.Box.Y,
                 Width = bird.Box.Width,
@@ -239,7 +258,7 @@ public sealed class BirdWatcher : IBirdWatcher
         if (settings.Telegram.AutoSendPhotos && _telegram.IsConfigured)
         {
             var result = await _telegram
-                .SendPhotoAsync(imagePath, BuildCaption(birds, localNow), cancellationToken)
+                .SendPhotoAsync(imagePath, BuildCaption(classifiedBirds, localNow), cancellationToken)
                 .ConfigureAwait(false);
 
             if (!result.Success)
@@ -248,24 +267,35 @@ public sealed class BirdWatcher : IBirdWatcher
             }
         }
 
-        _status = $"сохранено: {Path.GetFileName(sample.ImagePath)}";
-        BirdObserved?.Invoke(this, new BirdObservation(now, birds, imagePath, sample));
+        var best = classifiedBirds.MaxBy(bird => bird.DisplayConfidence)!;
+        _status = $"{best.DisplayLabel}: {best.DisplayConfidence.ToString("P0", CultureInfo.CurrentCulture)} · {Path.GetFileName(sample.ImagePath)}";
+        BirdObserved?.Invoke(this, new BirdObservation(now, classifiedBirds, imagePath, sample));
     }
 
     private static string BuildCaption(IReadOnlyList<DetectedBird> birds, DateTimeOffset localNow)
     {
-        var bestBird = birds.MaxBy(bird => bird.Confidence)!;
-        var best = bestBird.Confidence;
+        var bestBird = birds.MaxBy(bird => bird.DisplayConfidence)!;
+        var best = bestBird.DisplayConfidence;
         var count = birds.Count == 1 ? "1 птица" : $"{birds.Count} объектов";
-        var title = string.Equals(bestBird.Label, "птица", StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(bestBird.Label, "bird", StringComparison.OrdinalIgnoreCase)
-            ? "Птица у кормушки"
-            : Capitalize(bestBird.Label) + " у кормушки";
+        var species = birds
+            .Select(bird => bird.Species)
+            .FirstOrDefault(prediction => prediction is { IsUnknown: false });
+
+        var title = species is not null
+            ? Capitalize(species.Label) + " у кормушки"
+            : IsGenericBirdLabel(bestBird.Label)
+                ? "Птица у кормушки (вид не определён)"
+                : Capitalize(bestBird.Label) + " у кормушки";
+        var confidenceLabel = species is null ? "Уверенность" : "Уверенность вида";
 
         return string.Create(
             CultureInfo.CurrentCulture,
-            $"🐦 {title}\nУверенность: {best:P0}\n{count}\n{localNow:dd.MM.yyyy HH:mm:ss}");
+            $"🐦 {title}\n{confidenceLabel}: {best:P0}\n{count}\n{localNow:dd.MM.yyyy HH:mm:ss}");
     }
+
+    private static bool IsGenericBirdLabel(string label)
+        => string.Equals(label, "птица", StringComparison.OrdinalIgnoreCase) ||
+           string.Equals(label, "bird", StringComparison.OrdinalIgnoreCase);
 
     private static string Capitalize(string value)
     {

@@ -13,6 +13,8 @@ public sealed class AppSettings
 
     public DetectionSettings Detection { get; set; } = new();
 
+    public SpeciesSettings Species { get; set; } = new();
+
     public TelegramSettings Telegram { get; set; } = new();
 
     public RecordingSettings Recording { get; set; } = new();
@@ -83,6 +85,25 @@ public sealed class DetectionSettings
 
         return ids.Length > 0 ? ids : [14];
     }
+}
+
+public sealed class SpeciesSettings
+{
+    /// <summary>Включён ли второй этап — классификатор вида.</summary>
+    public bool Enabled { get; set; }
+
+    /// <summary>Имя ONNX-файла в папке models. Пусто — классификатор выключен.</summary>
+    public string ModelPath { get; set; } = string.Empty;
+
+    /// <summary>Минимальная вероятность вида; ниже — «вид не определён».</summary>
+    public double ConfidenceThreshold { get; set; } = 0.6;
+
+    public bool UseGpu { get; set; } = true;
+
+    /// <summary>Собирать неразмеченные кропы для будущего обучения.</summary>
+    public bool CollectCrops { get; set; } = true;
+
+    public string UnknownLabel { get; set; } = "вид не определён";
 }
 
 public sealed class TelegramSettings

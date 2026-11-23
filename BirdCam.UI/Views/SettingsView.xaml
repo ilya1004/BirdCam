@@ -179,6 +179,45 @@
 
             <Border Style="{StaticResource Card}" Margin="0,0,0,14">
                 <StackPanel>
+                    <TextBlock Text="Классификатор видов" Style="{StaticResource H2}" />
+
+                    <CheckBox Content="Определять вид птицы по кропу" IsChecked="{Binding SpeciesEnabled}" Margin="0,0,0,8" />
+
+                    <Grid Style="{StaticResource Row}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="240" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Модель (ONNX)" Style="{StaticResource FieldLabel}" />
+                        <ComboBox Grid.Column="1"
+                                  Style="{StaticResource FieldCombo}"
+                                  ItemsSource="{Binding AvailableSpeciesModels}"
+                                  SelectedItem="{Binding SpeciesModelPath, Mode=TwoWay}" />
+                    </Grid>
+
+                    <Grid Style="{StaticResource Row}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="240" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Grid.Column="0" Text="Порог вида" Style="{StaticResource FieldLabel}" />
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Slider Width="260" Minimum="0.05" Maximum="0.95" Value="{Binding SpeciesThreshold}" />
+                            <TextBlock Text="{Binding SpeciesThreshold, StringFormat={}{0:P0}}" Margin="12,0,0,0" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Grid>
+
+                    <CheckBox Content="Использовать GPU (DirectML) для классификатора" IsChecked="{Binding SpeciesUseGpu}" />
+                    <TextBlock Text="{Binding SpeciesModelStatus}" Style="{StaticResource Muted}" Margin="0,8,0,0" TextWrapping="Wrap" />
+                    <TextBlock Text="Модель EfficientNet-B2 обучается и устанавливается на вкладке «Виды». Пока модель не установлена, определяется только «птица»."
+                               Style="{StaticResource Muted}"
+                               TextWrapping="Wrap"
+                               Margin="0,4,0,0" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                <StackPanel>
                     <TextBlock Text="Telegram" Style="{StaticResource H2}" />
 
                     <Grid Style="{StaticResource Row}">

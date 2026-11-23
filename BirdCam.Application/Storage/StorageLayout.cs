@@ -44,6 +44,21 @@ public sealed class StorageLayout
 
     public string TrainingVenv => Path.Combine(Training, "venv");
 
+    /// <summary>Данные и запуски классификатора видов.</summary>
+    public string Species => Path.Combine(Root, "species");
+
+    public string SpeciesUnlabeled => Path.Combine(Species, "unlabeled");
+
+    public string SpeciesSkipped => Path.Combine(Species, "skipped");
+
+    public string SpeciesCrops => Path.Combine(Species, "crops");
+
+    public string SpeciesDataset => Path.Combine(Species, "dataset");
+
+    public string SpeciesRuns => Path.Combine(Species, "runs");
+
+    public string SpeciesLogs => Path.Combine(Species, "logs");
+
     public string Logs => Path.Combine(Root, "logs");
 
     public string Database => Path.Combine(Root, "birdcam.db");
@@ -61,6 +76,13 @@ public sealed class StorageLayout
         Directory.CreateDirectory(Training);
         Directory.CreateDirectory(TrainingRuns);
         Directory.CreateDirectory(TrainingLogs);
+        Directory.CreateDirectory(Species);
+        Directory.CreateDirectory(SpeciesUnlabeled);
+        Directory.CreateDirectory(SpeciesSkipped);
+        Directory.CreateDirectory(SpeciesCrops);
+        Directory.CreateDirectory(SpeciesDataset);
+        Directory.CreateDirectory(SpeciesRuns);
+        Directory.CreateDirectory(SpeciesLogs);
         Directory.CreateDirectory(Logs);
     }
 }

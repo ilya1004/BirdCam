@@ -11,6 +11,8 @@
 - Прямой эфир с RTSP-потока go2rtc (HEVC 1080p) и рамки детекций поверх видео.
 - Снимки в JPEG и клипы в MP4 (H.264/AAC) через ffmpeg.
 - Автодетекция YOLO26m ONNX: DirectML (AMD/NVIDIA/Intel) или CPU.
+- Классификатор вида EfficientNet-B2: разметка кропов на вкладке «Виды»,
+  обучение на GPU, подпись вида в эфире и Telegram.
 - Датасет: кадры, YOLO-разметка и кропы птиц; статистика и экспорт в ZIP.
 - Обучение вида: вкладка «Обучение» готовит train/val, запускает ultralytics
   и устанавливает `best.onnx`; CPU, GPU AMD (ROCm) или Colab.
@@ -30,8 +32,9 @@
 - ffmpeg (winget-версия находится автоматически, путь можно задать в настройках).
 - ONNX-модель в `models/` — в репозиторий веса не коммитятся.
 - Для обучения: Python 3.12/3.13 с ultralytics; на RX 7800 XT работает
-  GPU-обучение через ROCm 10.2 (`torch[device-gfx1101]`). Подробности —
-  [docs/training.md](docs/training.md).
+  GPU-обучение через ROCm 10.2 (`torch[device-gfx1101]`). Для видов нужны
+  `timm`, `scikit-learn`, `onnxscript`. Подробности —
+  [docs/training.md](docs/training.md) и [docs/species.md](docs/species.md).
 
 ## Запуск
 
@@ -46,7 +49,7 @@ dotnet run --project BirdCam.UI
 
 ```powershell
 py -3.13 -m venv .tools\venv
-.\.tools\venv\Scripts\python.exe -m pip install ultralytics onnx onnxslim
+.\.tools\venv\Scripts\python.exe -m pip install ultralytics onnx onnxslim timm scikit-learn onnxscript
 cd models
 ..\.tools\venv\Scripts\python.exe -c "from ultralytics import YOLO; YOLO('yolo26m.pt').export(format='onnx', opset=18, imgsz=640)"
 ```
@@ -75,6 +78,7 @@ Telegram: создайте бота у [@BotFather](https://t.me/BotFather), у�
 ├── media\                      snapshots, clips, thumbs
 ├── models\                     ONNX-модели
 ├── training\                   train.py, runs, logs
+├── species\                    кропы по видам, train/val, runs
 └── dataset\                    data.yaml, train/val.txt, images, labels, crops
 ```
 
@@ -92,6 +96,24 @@ Telegram: создайте бота у [@BotFather](https://t.me/BotFather), у�
 
 ![Обучение](docs/training.png)
 
+## Определение видов
+
+Вкладка **«Виды»** — второй этап: EfficientNet-B2 классифицирует кроп, найденный
+детектором.
+
+1. Разметьте кропы по видам прямо на вкладке (папки `species\crops\<вид>`).
+2. Нужно минимум **2 вида** и по 10 кропов; для качества — 100+ на вид.
+3. «Подготовить train/val» → «Обучить» → «Установить и включить».
+4. Порог вида и ONNX-модель задаются в «Настройках → Классификатор видов».
+
+Пока классификатор выключен, приложение работает как раньше: детектор и подпись
+«птица». Для сбора других видов детектор должен быть `yolo26m.onnx` с классом
+`14` (COCO bird); одноклассовая модель «синица» увидит только синиц.
+
+Подробно: [docs/species.md](docs/species.md).
+
+![Виды](docs/species.png)
+
 ## Диагностика
 
 ```powershell
@@ -101,6 +123,8 @@ BirdCam.UI.exe --ui-smoke                               # проверка за�
 BirdCam.UI.exe --page gallery                           # открыть нужную страницу
 BirdCam.UI.exe --training-check                         # датасет + Python/ultralytics
 BirdCam.UI.exe --training-check --training-smoke         # одна эпоха 320px
+BirdCam.UI.exe --species-check                          # кропы + timm/GPU
+BirdCam.UI.exe --species-check --species-train-smoke --epochs 3
 ```
 
 Результаты пишутся в `%LOCALAPPDATA%\BirdCam\logs`.
@@ -115,6 +139,9 @@ BirdCam.UI.exe --training-check --training-smoke         # одна эпоха 3
   обученная на вкладке «Обучение» модель знает только тот вид, которым назван
   класс `0` (для текущего датасета — синица).
 - При переключении на COCO-модель верните «Классы птиц» = `14`; у своей модели — `0`.
+- Классификатор вида — отдельная ONNX-модель EfficientNet-B2; при уверенности
+  ниже порога ставится «вид не определён». Новый вид требует своих кропов и
+  переобучения классификатора.
 - Обучение: CPU ~42 с/эпоха при 640px и 328 кадрах; на RX 7800 XT через
   ROCm 10.2 — ~7–8 с/эпоха после первой (MIOpen warmup). DirectML для обучения
   не используется; GPU-сборка PyTorch ставится из индекса AMD (см. гайд).

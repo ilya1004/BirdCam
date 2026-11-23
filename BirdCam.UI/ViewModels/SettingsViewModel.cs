@@ -14,6 +14,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 {
     private readonly ISettingsProvider _settings;
     private readonly IDetector _detector;
+    private readonly ISpeciesClassifier _speciesClassifier;
     private readonly IFrameSource _frames;
     private readonly ITelegramNotifier _telegram;
     private readonly IGo2RtcManager _go2Rtc;
@@ -25,6 +26,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     public SettingsViewModel(
         ISettingsProvider settings,
         IDetector detector,
+        ISpeciesClassifier speciesClassifier,
         IFrameSource frames,
         ITelegramNotifier telegram,
         IGo2RtcManager go2Rtc,
@@ -35,6 +37,7 @@ public sealed partial class SettingsViewModel : ObservableObject
     {
         _settings = settings;
         _detector = detector;
+        _speciesClassifier = speciesClassifier;
         _frames = frames;
         _telegram = telegram;
         _go2Rtc = go2Rtc;
@@ -51,7 +54,11 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     public ObservableCollection<string> AvailableModels { get; } = [];
 
+    public ObservableCollection<string> AvailableSpeciesModels { get; } = [];
+
     public string ModelStatus => _detector.Status;
+
+    public string SpeciesModelStatus => _speciesClassifier.Status;
 
     /// <summary>Перечитывает настройки из провайдера (например, после установки модели из обучения).</summary>
     public void Reload()
@@ -59,6 +66,7 @@ public sealed partial class SettingsViewModel : ObservableObject
         LoadFrom(_settings.Current);
         RefreshAvailableModels();
         OnPropertyChanged(nameof(ModelStatus));
+        OnPropertyChanged(nameof(SpeciesModelStatus));
     }
 
     [ObservableProperty]
@@ -106,6 +114,31 @@ public sealed partial class SettingsViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _useGpu = true;
+
+    private string _speciesModelPath = string.Empty;
+
+    public string SpeciesModelPath
+    {
+        get => _speciesModelPath;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                return;
+            }
+
+            SetProperty(ref _speciesModelPath, value.Trim());
+        }
+    }
+
+    [ObservableProperty]
+    private bool _speciesEnabled;
+
+    [ObservableProperty]
+    private double _speciesThreshold = 0.6;
+
+    [ObservableProperty]
+    private bool _speciesUseGpu = true;
 
     [ObservableProperty]
     private int _inputSize = 640;
@@ -196,6 +229,15 @@ public sealed partial class SettingsViewModel : ObservableObject
                     ManageGo2Rtc = ManageGo2Rtc
                 },
                 Storage = new StorageSettings { RootPath = storageRoot },
+                Species = new SpeciesSettings
+                {
+                    Enabled = SpeciesEnabled,
+                    ModelPath = Clean(SpeciesModelPath),
+                    ConfidenceThreshold = Math.Clamp(SpeciesThreshold, 0.05, 0.99),
+                    UseGpu = SpeciesUseGpu,
+                    CollectCrops = previous.Species?.CollectCrops ?? true,
+                    UnknownLabel = previous.Species?.UnknownLabel ?? "вид не определён"
+                },
                 Detection = new DetectionSettings
                 {
                     AutoStart = DetectionAutoStart,
@@ -224,6 +266,7 @@ public sealed partial class SettingsViewModel : ObservableObject
 
             await _settings.SaveAsync(settings);
             await _detector.InitializeAsync();
+            await _speciesClassifier.InitializeAsync();
 
             if (!string.Equals(previousCamera.RtspUrl, settings.Camera.RtspUrl, StringComparison.OrdinalIgnoreCase)
                 && _frames.IsRunning)
@@ -241,6 +284,7 @@ public sealed partial class SettingsViewModel : ObservableObject
             _status.Set("Настройки сохранены");
             RefreshAvailableModels();
             OnPropertyChanged(nameof(ModelStatus));
+            OnPropertyChanged(nameof(SpeciesModelStatus));
         }
         catch (Exception exception)
         {
@@ -354,6 +398,33 @@ public sealed partial class SettingsViewModel : ObservableObject
                 AvailableModels.Add(name);
             }
         }
+
+        var speciesNames = new SortedSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in names.Where(name => name.Contains("species", StringComparison.OrdinalIgnoreCase)))
+        {
+            speciesNames.Add(name);
+        }
+
+        if (!string.IsNullOrWhiteSpace(SpeciesModelPath))
+        {
+            speciesNames.Add(SpeciesModelPath.Trim());
+        }
+
+        foreach (var existing in AvailableSpeciesModels.ToList())
+        {
+            if (!speciesNames.Contains(existing))
+            {
+                AvailableSpeciesModels.Remove(existing);
+            }
+        }
+
+        foreach (var name in speciesNames)
+        {
+            if (!AvailableSpeciesModels.Any(item => string.Equals(item, name, StringComparison.OrdinalIgnoreCase)))
+            {
+                AvailableSpeciesModels.Add(name);
+            }
+        }
     }
 
     private static string Clean(string? value) => value?.Trim() ?? string.Empty;
@@ -370,6 +441,18 @@ public sealed partial class SettingsViewModel : ObservableObject
         TelegramToken = settings.Telegram.BotToken;
         TelegramChatId = settings.Telegram.ChatId;
         AutoSendPhotos = settings.Telegram.AutoSendPhotos;
+
+        var species = settings.Species ?? new SpeciesSettings();
+        SpeciesEnabled = species.Enabled;
+        var speciesPath = species.ModelPath ?? string.Empty;
+        if (!string.Equals(_speciesModelPath, speciesPath, StringComparison.OrdinalIgnoreCase))
+        {
+            _speciesModelPath = speciesPath;
+            OnPropertyChanged(nameof(SpeciesModelPath));
+        }
+
+        SpeciesThreshold = species.ConfidenceThreshold;
+        SpeciesUseGpu = species.UseGpu;
 
         ModelPath = settings.Detection.ModelPath;
         UseGpu = settings.Detection.UseGpu;

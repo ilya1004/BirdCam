@@ -34,6 +34,10 @@ internal static class ScreenshotRunner
                     view = new TrainingView();
                     viewModel = services.GetRequiredService<TrainingViewModel>();
                     break;
+                case "species":
+                    view = new SpeciesView();
+                    viewModel = services.GetRequiredService<SpeciesViewModel>();
+                    break;
                 case "live":
                     view = new LiveView();
                     viewModel = services.GetRequiredService<LiveViewModel>();
@@ -47,6 +51,10 @@ internal static class ScreenshotRunner
             if (viewModel is TrainingViewModel training)
             {
                 await training.EnsureLoadedAsync();
+            }
+            else if (viewModel is SpeciesViewModel species)
+            {
+                await species.EnsureLoadedAsync();
             }
 
             view.DataContext = viewModel;

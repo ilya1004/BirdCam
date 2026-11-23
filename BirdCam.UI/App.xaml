@@ -27,6 +27,9 @@
             <DataTemplate DataType="{x:Type vm:TrainingViewModel}">
                 <views:TrainingView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:SpeciesViewModel}">
+                <views:SpeciesView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
                 <views:SettingsView />
             </DataTemplate>

@@ -53,7 +53,8 @@ public sealed record TrainingEnvironment(
     int CpuThreads,
     string Message,
     string GpuName = "",
-    string HipVersion = "");
+    string HipVersion = "",
+    string TimmVersion = "");
 
 /// <summary>Параметры запуска обучения.</summary>
 public sealed record TrainingRunOptions(

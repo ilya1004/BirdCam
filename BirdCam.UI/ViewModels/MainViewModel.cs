@@ -10,12 +10,14 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly GalleryViewModel _gallery;
     private readonly DatasetViewModel _dataset;
     private readonly TrainingViewModel _training;
+    private readonly SpeciesViewModel _species;
 
     public MainViewModel(
         LiveViewModel live,
         GalleryViewModel gallery,
         DatasetViewModel dataset,
         TrainingViewModel training,
+        SpeciesViewModel species,
         SettingsViewModel settings,
         StatusService status)
     {
@@ -23,6 +25,7 @@ public sealed partial class MainViewModel : ObservableObject
         _gallery = gallery;
         _dataset = dataset;
         _training = training;
+        _species = species;
         Settings = settings;
         Status = status;
 
@@ -31,6 +34,7 @@ public sealed partial class MainViewModel : ObservableObject
             new NavigationItem("📹", "Прямой эфир", "live"),
             new NavigationItem("🖼️", "Галерея", "gallery"),
             new NavigationItem("📊", "Датасет", "dataset"),
+            new NavigationItem("🐦", "Виды", "species"),
             new NavigationItem("🎓", "Обучение", "training"),
             new NavigationItem("⚙️", "Настройки", "settings")
         ];
@@ -53,6 +57,8 @@ public sealed partial class MainViewModel : ObservableObject
     public DatasetViewModel Dataset => _dataset;
 
     public TrainingViewModel Training => _training;
+
+    public SpeciesViewModel Species => _species;
 
     public SettingsViewModel Settings { get; }
 
@@ -85,6 +91,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             "gallery" => _gallery,
             "dataset" => _dataset,
+            "species" => _species,
             "training" => _training,
             "settings" => Settings,
             _ => Live
@@ -97,6 +104,9 @@ public sealed partial class MainViewModel : ObservableObject
                 break;
             case "dataset":
                 _ = _dataset.RefreshAsync();
+                break;
+            case "species":
+                _ = _species.RefreshAsync();
                 break;
             case "training":
                 _ = _training.RefreshAsync();
