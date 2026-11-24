@@ -13,10 +13,12 @@ BirdCam — Windows-приложение (WPF, .NET 10) для наблюден�
 - найденные птицы складываются в датасет (изображение + YOLO-разметка + кроп);
 - события и файлы хранятся в SQLite;
 - фото/видео могут отправляться в Telegram;
-- на вкладке «Обучение» датасет дообучается через ultralytics, а `best.onnx`
-  устанавливается как активная модель;
-- на вкладке «Виды» кропы размечаются по видам, обучается EfficientNet-B2 и
-  подключается как второй этап — классификатор вида;
+- на вкладке «Справочник» виды добавляются по ссылке на Википедию (рус/англ
+  название, фото, описание) и хранятся в `species/species.json`;
+- на вкладке «Разметка» кропы раскладываются по английским папкам видов;
+- на вкладке «Классификатор» обучается EfficientNet-B2 и устанавливается как
+  второй этап — классификатор вида;
+- «Обучение YOLO» — отдельная опциональная вкладка только для детектора;
 - go2rtc запускается и останавливается вместе с приложением.
 
 Пользовательский интерфейс и сообщения — на русском, код и имена — на английском.
@@ -51,8 +53,8 @@ dotnet run --project BirdCam.UI
 | `BirdCam.Domain` | Domain | сущности, enum'ы, `VideoFrame`, `BoundingBox`; без внешних зависимостей |
 | `BirdCam.Application` | Application | интерфейсы, сценарии, настройки, letterbox/NMS, YOLO-разметка; без OpenCV/EF/Telegram |
 | `BirdCam.Infrastructure` | Infrastructure | OpenCV, ONNX Runtime, EF Core + SQLite, ffmpeg, Telegram.Bot, go2rtc, запуск ultralytics, EfficientNet-B2, JSON-настройки, логи |
-| `BirdCam.UI` | UI | WPF + MVVM (CommunityToolkit.Mvvm), DI через Generic Host, страницы и ViewModels, вкладки обучения и видов |
-| `BirdCam.Tests` | Tests | xUnit-тесты чистой логики (без камеры и сети), сплита датасета и разбора ONNX-метаданных |
+| `BirdCam.UI` | UI | WPF + MVVM (CommunityToolkit.Mvvm), DI через Generic Host, страницы и ViewModels, вкладки справочника/разметки/классификатора |
+| `BirdCam.Tests` | Tests | xUnit-тесты чистой логики (без камеры и сети), сплита датасета, справочника видов и разбора ONNX-метаданных |
 
 Ключевые файлы:
 
@@ -66,12 +68,16 @@ dotnet run --project BirdCam.UI
 - `BirdCam.Infrastructure/Training/UltralyticsTrainingRunner.cs` — Python-процесс обучения;
 - `BirdCam.Infrastructure/Training/TrainingScript.cs` — встроенный `train.py`;
 - `BirdCam.Infrastructure/Species/OnnxSpeciesClassifier.cs` — EfficientNet-B2 ONNX + DirectML;
-- `BirdCam.Infrastructure/Species/SpeciesDatasetService.cs` — папки видов и train/val;
+- `BirdCam.Infrastructure/Species/SpeciesDatasetService.cs` — папки видов, сброс разметки и train/val;
 - `BirdCam.Infrastructure/Species/SpeciesTrainingRunner.cs` — Python-обучение классификатора;
 - `BirdCam.Infrastructure/Species/SpeciesTrainingScript.cs` — встроенный `species/train.py`;
+- `BirdCam.Infrastructure/Species/SpeciesCatalogService.cs` — справочник в species.json;
+- `BirdCam.Infrastructure/Wikipedia/WikipediaSpeciesClient.cs` — импорт вида из Википедии;
 - `BirdCam.Application/Services/SpeciesTrainingService.cs` — сценарий видов;
-- `BirdCam.UI/ViewModels/TrainingViewModel.cs` — вкладка «Обучение»;
-- `BirdCam.UI/ViewModels/SpeciesViewModel.cs` — вкладка «Виды»;
+- `BirdCam.UI/ViewModels/TrainingViewModel.cs` — вкладка «Обучение YOLO»;
+- `BirdCam.UI/ViewModels/SpeciesCatalogViewModel.cs` — вкладка «Справочник»;
+- `BirdCam.UI/ViewModels/SpeciesViewModel.cs` — вкладка «Разметка»;
+- `BirdCam.UI/ViewModels/ClassifierViewModel.cs` — вкладка «Классификатор»;
 - `BirdCam.UI/ViewModels/SettingsViewModel.cs` — сохранение настроек;
 - `BirdCam.UI/Views/*.xaml` — страницы;
 - `docs/training.md` — гайд по обучению детектора (локально, вручную, Colab);
@@ -114,7 +120,10 @@ dotnet run --project BirdCam.UI
     (`OnnxSpeciesClassifier`) получает `VideoFrame` + `BoundingBox`, делает кроп
     с `Expand(0.15)`, resize 260×260, ImageNet-нормализацию и softmax. Вход
     модели — `[1,3,260,260]`, выход — `[1,N]` логитов; порог — `Species.ConfidenceThreshold`.
-15. Данные видов: `species/crops/<вид>` (разметка), `species/unlabeled` (очередь),
+    Классы в ONNX — английские папки; `OnnxSpeciesClassifier` сопоставляет их
+    со справочником и отдаёт русское название в `SpeciesPrediction`.
+15. Данные видов: `species/species.json` (справочник), `species/images` (фото),
+    `species/crops/<english_folder>` (разметка), `species/unlabeled` (очередь),
     `species/dataset/train|val` (сплит), `species/runs`, `species/logs`.
     Минимум 2 вида и 10 кропов на вид; `EfficientNet-B2` обучается через
     `SpeciesTrainingRunner`/`SpeciesTrainingScript.cs` на timm.
@@ -124,6 +133,16 @@ dotnet run --project BirdCam.UI
 17. Детектор для сбора видов должен быть видонезависимым (COCO `yolo26m`, класс `14`
     или bird-детектор). Одноклассовая модель «синица» не увидит другие виды;
     не обещать multi-class сбор с ней.
+18. Справочник видов — `ISpeciesCatalog`/`SpeciesCatalogService` в JSON, без
+    изменения схемы EF. Импорт из Википедии — `IWikipediaSpeciesLookup`
+    (`WikipediaSpeciesClient`), только по явной кнопке в UI; результат обязательно
+    показывается в форме, пользователь правит и сохраняет.
+19. Папки видов всегда латиницей (`SpeciesNaming.Slugify`). Переименование папки
+    в справочнике должно переносить `species/crops/<old>` и фото; не оставлять
+    две папки с одним видом.
+20. «Сброс разметки» возвращает все файлы из `species/crops/**` в
+    `species/unlabeled`, удаляет пустые папки и `species/dataset`; справочник
+    и фото не трогает.
 
 ## 5. Соглашения кода
 
@@ -152,6 +171,9 @@ BirdCam.UI.exe --training-check --training-smoke     # одна эпоха 320px
 BirdCam.UI.exe --training-check --training-ui --epochs 1 --imgsz 320 --batch 4 --workers 0
 BirdCam.UI.exe --training-check --install C:\path\best.onnx
 BirdCam.UI.exe --species-check
+BirdCam.UI.exe --species-check --wiki "https://ru.wikipedia.org/wiki/Обыкновенная_лазоревка"
+BirdCam.UI.exe --species-check --catalog-smoke "https://ru.wikipedia.org/wiki/Обыкновенная_лазоревка"
+BirdCam.UI.exe --species-check --reset
 BirdCam.UI.exe --species-check --species-train-smoke --epochs 3 --batch 16
 BirdCam.UI.exe --species-check --classify C:\path\crop.jpg
 BirdCam.UI.exe --species-check --detect-classify C:\path\frame.jpg
@@ -175,9 +197,10 @@ BirdCam.UI.exe --species-check --install C:\path\species.onnx
    `--training-check --training-ui --epochs 1 --imgsz 320 --batch 4 --workers 0`
    (полные 40 эпох в проверку не запускать).
 6. Если затронут классификатор видов — `--species-check`,
+   `--species-check --catalog-smoke "https://ru.wikipedia.org/wiki/…"`,
    `--species-check --species-train-smoke --epochs 3`, затем
    `--species-check --detect-classify C:\temp\frame.jpg`; для UI — `--ui-smoke`
-   и `--screenshot species`.
+   и `--screenshot catalog|species|classifier`.
 7. Если менялось поведение — обновить `README.md`; для обучения детектора —
    `docs/training.md`, для видов — `docs/species.md`.
 8. Не коммитить `models/`, `.tools/`, `bin/`, `obj/`, `settings.json`, `*.db`.
@@ -240,6 +263,16 @@ BirdCam.UI.exe --species-check --install C:\path\species.onnx
   папок при ручном экспорте.
 - **GPU и AMP.** Классификатор тоже обучается на ROCm; `use_amp=False` для
   Windows/HIP. Не включать AMP «для скорости» без проверки метрик.
+- **Википедия.** API требует User-Agent; ссылка должна быть `/wiki/...`.
+  `thumbnail`/`original` может не быть — форма должна сохраняться и без фото.
+  Импорт только по кнопке, результат всегда в форме, не сохранять автоматически.
+- **Английские папки.** `FolderName` — slug из English name, не русское название.
+  Переименование папки переносит кропы и фото; при конфликте папок — ошибка,
+  а не молчаливое перезаписывание.
+- **`species.json`.** Это единственный источник справочника; не создавать
+  параллельные списки в БД/настройках. Пустой файл `[]` — нормальное состояние.
+- **`--catalog-smoke`** добавляет и удаляет тестовый вид; запускать только на
+  своём профиле и проверять, что после него `species.json` снова пуст.
 
 ## 9. Git
 

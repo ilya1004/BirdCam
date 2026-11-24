@@ -8,12 +8,4 @@ public partial class SpeciesView : UserControl
     {
         InitializeComponent();
     }
-
-    private void OnLogTextChanged(object sender, TextChangedEventArgs e)
-    {
-        if (sender is TextBox box)
-        {
-            box.ScrollToEnd();
-        }
-    }
 }

@@ -38,6 +38,14 @@ internal static class ScreenshotRunner
                     view = new SpeciesView();
                     viewModel = services.GetRequiredService<SpeciesViewModel>();
                     break;
+                case "catalog":
+                    view = new SpeciesCatalogView();
+                    viewModel = services.GetRequiredService<SpeciesCatalogViewModel>();
+                    break;
+                case "classifier":
+                    view = new ClassifierView();
+                    viewModel = services.GetRequiredService<ClassifierViewModel>();
+                    break;
                 case "live":
                     view = new LiveView();
                     viewModel = services.GetRequiredService<LiveViewModel>();
@@ -55,6 +63,14 @@ internal static class ScreenshotRunner
             else if (viewModel is SpeciesViewModel species)
             {
                 await species.EnsureLoadedAsync();
+            }
+            else if (viewModel is SpeciesCatalogViewModel catalog)
+            {
+                await catalog.EnsureLoadedAsync();
+            }
+            else if (viewModel is ClassifierViewModel classifier)
+            {
+                await classifier.EnsureLoadedAsync();
             }
 
             view.DataContext = viewModel;

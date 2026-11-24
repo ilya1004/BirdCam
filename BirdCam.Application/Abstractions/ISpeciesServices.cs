@@ -40,9 +40,33 @@ public interface ISpeciesDatasetService
 
     Task SkipAsync(string fileName, CancellationToken cancellationToken = default);
 
+    Task<int> ResetAssignmentsAsync(CancellationToken cancellationToken = default);
+
     Task<SpeciesSplitResult> PrepareSplitAsync(
         double validationPercent,
         CancellationToken cancellationToken = default);
+}
+
+/// <summary>Справочник видов: русское/английское название, английская папка, фото, Википедия.</summary>
+public interface ISpeciesCatalog
+{
+    event EventHandler? Changed;
+
+    Task<IReadOnlyList<SpeciesInfo>> GetAllAsync(CancellationToken cancellationToken = default);
+
+    Task<SpeciesInfo?> FindByFolderAsync(string folderName, CancellationToken cancellationToken = default);
+
+    Task<SpeciesInfo> SaveAsync(SpeciesDraft draft, CancellationToken cancellationToken = default);
+
+    Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+
+    string? GetImagePath(string? imageFileName);
+}
+
+/// <summary>Загрузка карточки вида из статьи Википедии.</summary>
+public interface IWikipediaSpeciesLookup
+{
+    Task<WikipediaSpeciesInfo> LookupAsync(string wikipediaUrl, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Python-обучение EfficientNet-B2 и экспорт в ONNX.</summary>
@@ -79,6 +103,8 @@ public interface ISpeciesTrainingService
     Task AssignAsync(string fileName, string species, CancellationToken cancellationToken = default);
 
     Task SkipAsync(string fileName, CancellationToken cancellationToken = default);
+
+    Task<int> ResetAssignmentsAsync(CancellationToken cancellationToken = default);
 
     Task<SpeciesSplitResult> PrepareSplitAsync(
         double validationPercent,

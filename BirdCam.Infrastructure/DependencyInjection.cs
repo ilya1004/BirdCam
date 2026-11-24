@@ -10,6 +10,7 @@ using BirdCam.Infrastructure.Species;
 using BirdCam.Infrastructure.Storage;
 using BirdCam.Infrastructure.Telegram;
 using BirdCam.Infrastructure.Training;
+using BirdCam.Infrastructure.Wikipedia;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -44,6 +45,8 @@ public static class DependencyInjection
         services.AddSingleton<ITrainingRunner, UltralyticsTrainingRunner>();
         services.AddSingleton<ISpeciesDatasetService, SpeciesDatasetService>();
         services.AddSingleton<ISpeciesTrainingRunner, SpeciesTrainingRunner>();
+        services.AddSingleton<ISpeciesCatalog, SpeciesCatalogService>();
+        services.AddSingleton<IWikipediaSpeciesLookup, WikipediaSpeciesClient>();
 
         return services;
     }

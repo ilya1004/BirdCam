@@ -59,6 +59,9 @@ public sealed class SpeciesTrainingService : ISpeciesTrainingService
     public Task SkipAsync(string fileName, CancellationToken cancellationToken = default)
         => _dataset.SkipAsync(fileName, cancellationToken);
 
+    public Task<int> ResetAssignmentsAsync(CancellationToken cancellationToken = default)
+        => _dataset.ResetAssignmentsAsync(cancellationToken);
+
     public Task<SpeciesSplitResult> PrepareSplitAsync(
         double validationPercent,
         CancellationToken cancellationToken = default)

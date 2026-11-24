@@ -11,6 +11,8 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly DatasetViewModel _dataset;
     private readonly TrainingViewModel _training;
     private readonly SpeciesViewModel _species;
+    private readonly SpeciesCatalogViewModel _catalog;
+    private readonly ClassifierViewModel _classifier;
 
     public MainViewModel(
         LiveViewModel live,
@@ -18,6 +20,8 @@ public sealed partial class MainViewModel : ObservableObject
         DatasetViewModel dataset,
         TrainingViewModel training,
         SpeciesViewModel species,
+        SpeciesCatalogViewModel catalog,
+        ClassifierViewModel classifier,
         SettingsViewModel settings,
         StatusService status)
     {
@@ -26,6 +30,8 @@ public sealed partial class MainViewModel : ObservableObject
         _dataset = dataset;
         _training = training;
         _species = species;
+        _catalog = catalog;
+        _classifier = classifier;
         Settings = settings;
         Status = status;
 
@@ -34,8 +40,10 @@ public sealed partial class MainViewModel : ObservableObject
             new NavigationItem("📹", "Прямой эфир", "live"),
             new NavigationItem("🖼️", "Галерея", "gallery"),
             new NavigationItem("📊", "Датасет", "dataset"),
-            new NavigationItem("🐦", "Виды", "species"),
-            new NavigationItem("🎓", "Обучение", "training"),
+            new NavigationItem("📚", "Справочник", "catalog"),
+            new NavigationItem("🏷️", "Разметка", "species"),
+            new NavigationItem("🧠", "Классификатор", "classifier"),
+            new NavigationItem("🎓", "Обучение YOLO", "training"),
             new NavigationItem("⚙️", "Настройки", "settings")
         ];
 
@@ -59,6 +67,10 @@ public sealed partial class MainViewModel : ObservableObject
     public TrainingViewModel Training => _training;
 
     public SpeciesViewModel Species => _species;
+
+    public SpeciesCatalogViewModel Catalog => _catalog;
+
+    public ClassifierViewModel Classifier => _classifier;
 
     public SettingsViewModel Settings { get; }
 
@@ -91,7 +103,9 @@ public sealed partial class MainViewModel : ObservableObject
         {
             "gallery" => _gallery,
             "dataset" => _dataset,
+            "catalog" => _catalog,
             "species" => _species,
+            "classifier" => _classifier,
             "training" => _training,
             "settings" => Settings,
             _ => Live
@@ -105,8 +119,14 @@ public sealed partial class MainViewModel : ObservableObject
             case "dataset":
                 _ = _dataset.RefreshAsync();
                 break;
+            case "catalog":
+                _ = _catalog.RefreshAsync();
+                break;
             case "species":
                 _ = _species.RefreshAsync();
+                break;
+            case "classifier":
+                _ = _classifier.RefreshAsync();
                 break;
             case "training":
                 _ = _training.RefreshAsync();

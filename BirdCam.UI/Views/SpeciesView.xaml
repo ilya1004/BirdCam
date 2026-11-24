@@ -8,33 +8,28 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid Grid.Row="0" Margin="0,0,0,14">
-            <StackPanel>
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="Виды птиц" Style="{StaticResource H1}" />
-                    <Border Background="#1B3A2E"
-                            BorderBrush="{StaticResource AccentBrush}"
-                            BorderThickness="1"
-                            CornerRadius="10"
-                            Padding="9,3"
-                            Margin="14,4,0,0"
-                            VerticalAlignment="Center">
-                        <TextBlock Text="EfficientNet-B2" FontSize="10" Foreground="{StaticResource AccentBrush}" />
-                    </Border>
-                </StackPanel>
-                <TextBlock Text="Разметка кропов по видам и обучение второго этапа — классификатора вида."
-                           Style="{StaticResource Muted}"
-                           Margin="0,5,0,0" />
-                <TextBlock Text="{Binding ActiveModelText}"
-                           Style="{StaticResource Muted}"
-                           Margin="0,4,0,0"
-                           TextTrimming="CharacterEllipsis" />
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Разметка видов" Style="{StaticResource H1}" />
+                <Border Background="#1B3A2E"
+                        BorderBrush="{StaticResource AccentBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="9,3"
+                        Margin="14,4,0,0"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="кропы для классификатора" FontSize="10" Foreground="{StaticResource AccentBrush}" />
+                </Border>
             </StackPanel>
-        </Grid>
+            <TextBlock Text="Каждый кроп получает вид из справочника. Папки на диске — английские, подписи — русские."
+                       Style="{StaticResource Muted}"
+                       Margin="0,5,0,0" />
+            <TextBlock Text="{Binding SpeciesCountText}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+        </StackPanel>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="440" />
+                <ColumnDefinition Width="470" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
@@ -45,13 +40,13 @@
                 <StackPanel>
                     <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                         <StackPanel>
-                            <TextBlock Text="1 · Разметка кропов" Style="{StaticResource H2}" />
+                            <TextBlock Text="1 · Текущий кроп" Style="{StaticResource H2}" />
 
                             <Border Background="#0B0E13"
                                     BorderBrush="{StaticResource BorderBrush}"
                                     BorderThickness="1"
                                     CornerRadius="9"
-                                    Height="300"
+                                    Height="340"
                                     Margin="0,0,0,8">
                                 <Grid>
                                     <Image Source="{Binding CurrentCropImage}" Stretch="Uniform" />
@@ -66,46 +61,39 @@
                             <TextBlock Text="{Binding CurrentCropName}"
                                        Foreground="{StaticResource TextBrush}"
                                        TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding RemainingText}" Style="{StaticResource Muted}" Margin="0,2,0,8" />
+                            <TextBlock Text="{Binding RemainingText}" Style="{StaticResource Muted}" Margin="0,2,0,10" />
 
-                            <TextBlock Text="Вид" Style="{StaticResource Muted}" Margin="0,0,0,4" />
-                            <ComboBox ItemsSource="{Binding ClassNames}"
-                                      SelectedItem="{Binding SelectedClass}" />
+                            <TextBlock Text="Вид из справочника" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                            <ComboBox ItemsSource="{Binding SpeciesOptions}"
+                                      DisplayMemberPath="Display"
+                                      SelectedItem="{Binding SelectedSpecies}" />
+                            <TextBlock Text="Нет нужного вида? Добавьте его на вкладке «Справочник»."
+                                       Style="{StaticResource Muted}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,5,0,0" />
 
-                            <WrapPanel Margin="0,10,0,0">
+                            <WrapPanel Margin="0,12,0,0">
                                 <Button Content="Назначить"
                                         Command="{Binding AssignCommand}"
-                                        IsEnabled="{Binding HasCurrentCrop}"
+                                        IsEnabled="{Binding CanAssign}"
                                         Style="{StaticResource AccentButton}" />
                                 <Button Content="Пропустить"
                                         Command="{Binding SkipCommand}"
                                         IsEnabled="{Binding HasCurrentCrop}" />
                                 <Button Content="Обновить" Command="{Binding RefreshCommand}" />
                             </WrapPanel>
-
-                            <TextBlock Text="Новый вид" Style="{StaticResource Muted}" Margin="0,12,0,4" />
-                            <Grid>
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="Auto" />
-                                </Grid.ColumnDefinitions>
-                                <TextBox Grid.Column="0"
-                                         Text="{Binding NewClassName, UpdateSourceTrigger=PropertyChanged}" />
-                                <Button Grid.Column="1"
-                                        Content="Добавить"
-                                        Command="{Binding AddClassCommand}"
-                                        Margin="8,0,0,0" />
-                            </Grid>
                         </StackPanel>
                     </Border>
 
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="2 · Классы" Style="{StaticResource H2}" />
+                            <TextBlock Text="2 · Размеченные классы" Style="{StaticResource H2}" />
                             <ItemsControl ItemsSource="{Binding Classes}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Display}" Foreground="{StaticResource TextBrush}" Margin="0,2" />
+                                        <TextBlock Text="{Binding Display}"
+                                                   Foreground="{StaticResource TextBrush}"
+                                                   Margin="0,2" />
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -120,10 +108,12 @@
                                        Style="{StaticResource Muted}" />
                             <TextBlock Text="{Binding SkippedCount, StringFormat='Пропущено: {0}'}"
                                        Style="{StaticResource Muted}" />
-                            <Button Content="Открыть папку видов"
-                                    Command="{Binding OpenFolderCommand}"
-                                    HorizontalAlignment="Left"
-                                    Margin="0,8,0,0" />
+                            <WrapPanel Margin="0,8,0,0">
+                                <Button Content="Открыть папку видов" Command="{Binding OpenFolderCommand}" />
+                                <Button Content="Сбросить разметку"
+                                        Command="{Binding ResetAssignmentsCommand}"
+                                        Style="{StaticResource DangerButton}" />
+                            </WrapPanel>
                         </StackPanel>
                     </Border>
                 </StackPanel>
@@ -135,109 +125,25 @@
                 <StackPanel>
                     <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                         <StackPanel>
-                            <TextBlock Text="3 · Обучение классификатора" Style="{StaticResource H2}" />
-                            <TextBlock Text="{Binding EnvironmentText}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
-                            <TextBlock Text="{Binding SplitText}" Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
-
-                            <Grid Margin="0,10,0,0">
-                                <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                    <ColumnDefinition Width="*" />
-                                </Grid.ColumnDefinitions>
-                                <StackPanel Grid.Column="0" Margin="0,0,6,0">
-                                    <TextBlock Text="Эпох" Style="{StaticResource Muted}" />
-                                    <TextBox Text="{Binding Epochs, UpdateSourceTrigger=LostFocus}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="1" Margin="6,0,6,0">
-                                    <TextBlock Text="Batch" Style="{StaticResource Muted}" />
-                                    <TextBox Text="{Binding Batch, UpdateSourceTrigger=LostFocus}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="2" Margin="6,0,6,0">
-                                    <TextBlock Text="Val, %" Style="{StaticResource Muted}" />
-                                    <TextBox Text="{Binding ValidationPercent, UpdateSourceTrigger=LostFocus}" />
-                                </StackPanel>
-                                <StackPanel Grid.Column="3" Margin="6,0,0,0">
-                                    <TextBlock Text="Устройство" Style="{StaticResource Muted}" />
-                                    <TextBox Text="{Binding Device, UpdateSourceTrigger=LostFocus}" />
-                                </StackPanel>
-                            </Grid>
-                            <TextBlock Text="Вход 260×260. Устройство: 0 — GPU (ROCm/CUDA), cpu — без GPU. Для GPU приложение подставляет 0 автоматически."
-                                       Style="{StaticResource Muted}"
-                                       Margin="0,5,0,0"
-                                       TextWrapping="Wrap" />
-
-                            <WrapPanel Margin="0,10,0,10">
-                                <Button Content="Подготовить train/val" Command="{Binding PrepareSplitCommand}" />
-                                <Button Content="Обучить"
-                                        Command="{Binding TrainCommand}"
-                                        IsEnabled="{Binding CanTrainNow}"
-                                        Style="{StaticResource AccentButton}" />
-                                <Button Content="Остановить"
-                                        Command="{Binding StopTrainingCommand}"
-                                        IsEnabled="{Binding IsTraining}"
-                                        Style="{StaticResource DangerButton}" />
-                                <Button Content="Проверить окружение" Command="{Binding CheckEnvironmentCommand}" />
-                            </WrapPanel>
-
-                            <Grid Margin="0,0,0,5">
-                                <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Muted}" />
-                                <TextBlock Text="Идёт обучение…"
-                                           Style="{StaticResource Muted}"
-                                           HorizontalAlignment="Right"
-                                           Visibility="{Binding IsTraining, Converter={StaticResource BoolToVis}}" />
-                            </Grid>
-                            <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" Minimum="0" Maximum="100" />
-                            <TextBlock Text="{Binding MetricsText}"
-                                       Foreground="{StaticResource AccentBrush}"
-                                       FontWeight="SemiBold"
-                                       Margin="0,8,0,0" />
-                            <TextBlock Text="{Binding StatusText}"
-                                       Foreground="{StaticResource TextBrush}"
-                                       TextWrapping="Wrap"
-                                       Margin="0,4,0,0" />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="Журнал" Style="{StaticResource H2}" />
-                            <TextBox Style="{StaticResource LogBox}"
-                                     Height="300"
-                                     Text="{Binding LogText, Mode=OneWay}"
-                                     TextChanged="OnLogTextChanged" />
+                            <TextBlock Text="Как размечать" Style="{StaticResource H2}" />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                       Text="1. Откройте «Справочник» и добавьте вид по ссылке на Википедию. Приложение подтянет русское и английское названия, фото и описание; вы проверяете и сохраняете." />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="2. Здесь выберите вид и нажмите «Назначить». Кроп переместится в английскую папку вида." />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="3. Для обучения нужно минимум два вида и по 10 кропов. Обучение — на отдельной вкладке «Классификатор»." />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="Английские папки нужны для стабильных имён классов в ONNX; русские названия остаются только для интерфейса." />
                         </StackPanel>
                     </Border>
 
                     <Border Style="{StaticResource Card}">
                         <StackPanel>
-                            <TextBlock Text="4 · Результат" Style="{StaticResource H2}" />
-                            <Border Background="#0B0E13"
-                                    BorderBrush="{StaticResource BorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="9"
-                                    Padding="12"
-                                    Margin="0,0,0,10"
-                                    Visibility="{Binding HasResult, Converter={StaticResource BoolToVis}}">
-                                <TextBlock Text="{Binding ResultText}"
-                                           FontFamily="Cascadia Mono, Consolas"
-                                           FontSize="11.5"
-                                           Foreground="#BFE9D3"
-                                           TextWrapping="Wrap" />
-                            </Border>
-                            <WrapPanel>
-                                <Button Content="Установить и включить"
-                                        Command="{Binding InstallModelCommand}"
-                                        IsEnabled="{Binding HasResult}"
-                                        Style="{StaticResource AccentButton}" />
-                                <Button Content="Выбрать ONNX…" Command="{Binding InstallFromFileCommand}" />
-                                <Button Content="Открыть папку запусков" Command="{Binding OpenRunsFolderCommand}" />
-                            </WrapPanel>
-                            <TextBlock Text="Пока классификатор не установлен, приложение работает как раньше: один детектор и подпись «птица»."
+                            <TextBlock Text="{Binding StatusText}" Style="{StaticResource H2}" />
+                            <TextBlock Text="Детектор находит птицу, а классификатор видов получает только кроп. Детектор не различает виды — он отвечает только «где птица»."
                                        Style="{StaticResource Muted}"
                                        TextWrapping="Wrap"
-                                       Margin="0,8,0,0" />
+                                       Margin="0,6,0,0" />
                         </StackPanel>
                     </Border>
                 </StackPanel>

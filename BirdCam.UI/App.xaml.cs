@@ -50,6 +50,8 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<DatasetViewModel>();
         builder.Services.AddSingleton<TrainingViewModel>();
         builder.Services.AddSingleton<SpeciesViewModel>();
+        builder.Services.AddSingleton<SpeciesCatalogViewModel>();
+        builder.Services.AddSingleton<ClassifierViewModel>();
         builder.Services.AddSingleton<SettingsViewModel>();
         builder.Services.AddSingleton<MainViewModel>();
         builder.Services.AddSingleton<MainWindow>();

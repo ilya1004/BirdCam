@@ -1,4 +1,5 @@
-using BirdCam.Application.Training;
+using System.Text.Json.Serialization;
+using System.Text;
 
 namespace BirdCam.Application.Species;
 
@@ -6,6 +7,132 @@ namespace BirdCam.Application.Species;
 public sealed record SpeciesClassCount(string Name, int Count)
 {
     public string Display => $"{Name}: {Count}";
+}
+
+/// <summary>Вид птицы в справочнике. Папка всегда на английском.</summary>
+public sealed class SpeciesInfo
+{
+    public Guid Id { get; set; } = Guid.NewGuid();
+
+    public string RussianName { get; set; } = string.Empty;
+
+    public string EnglishName { get; set; } = string.Empty;
+
+    public string FolderName { get; set; } = string.Empty;
+
+    public string WikipediaUrl { get; set; } = string.Empty;
+
+    public string EnglishWikipediaUrl { get; set; } = string.Empty;
+
+    public string Description { get; set; } = string.Empty;
+
+    public string? ImageFileName { get; set; }
+
+    public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+
+    public DateTimeOffset UpdatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
+
+    [JsonIgnore]
+    public string DisplayName => string.IsNullOrWhiteSpace(EnglishName)
+        ? RussianName
+        : $"{RussianName} · {EnglishName}";
+}
+
+/// <summary>Данные формы справочника перед сохранением.</summary>
+public sealed class SpeciesDraft
+{
+    public Guid? Id { get; set; }
+
+    public string RussianName { get; set; } = string.Empty;
+
+    public string EnglishName { get; set; } = string.Empty;
+
+    public string FolderName { get; set; } = string.Empty;
+
+    public string WikipediaUrl { get; set; } = string.Empty;
+
+    public string EnglishWikipediaUrl { get; set; } = string.Empty;
+
+    public string Description { get; set; } = string.Empty;
+
+    public byte[]? ImageBytes { get; set; }
+
+    public string? ImageExtension { get; set; }
+}
+
+/// <summary>Данные, полученные из статьи Википедии.</summary>
+public sealed record WikipediaSpeciesInfo(
+    string RussianName,
+    string EnglishName,
+    string WikipediaUrl,
+    string EnglishWikipediaUrl,
+    string Description,
+    byte[]? ImageBytes,
+    string? ImageExtension);
+
+/// <summary>Вид для ComboBox разметки.</summary>
+public sealed record SpeciesOption(string FolderName, string RussianName, string EnglishName)
+{
+    public string Display => string.IsNullOrWhiteSpace(EnglishName)
+        ? RussianName
+        : $"{RussianName} ({EnglishName})";
+}
+
+/// <summary>Строка списка размеченных классов.</summary>
+public sealed record SpeciesClassRow(string FolderName, string Display, int Count);
+
+/// <summary>Генерация английского имени папки.</summary>
+public static class SpeciesNaming
+{
+    private static readonly Dictionary<char, string> Transliteration = new()
+    {
+        ['а'] = "a", ['б'] = "b", ['в'] = "v", ['г'] = "g", ['д'] = "d", ['е'] = "e",
+        ['ё'] = "e", ['ж'] = "zh", ['з'] = "z", ['и'] = "i", ['й'] = "y", ['к'] = "k",
+        ['л'] = "l", ['м'] = "m", ['н'] = "n", ['о'] = "o", ['п'] = "p", ['р'] = "r",
+        ['с'] = "s", ['т'] = "t", ['у'] = "u", ['ф'] = "f", ['х'] = "kh", ['ц'] = "ts",
+        ['ч'] = "ch", ['ш'] = "sh", ['щ'] = "shch", ['ъ'] = "", ['ы'] = "y", ['ь'] = "",
+        ['э'] = "e", ['ю'] = "yu", ['я'] = "ya"
+    };
+
+    public static string Slugify(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return string.Empty;
+        }
+
+        var normalized = value.Trim().Normalize(NormalizationForm.FormD);
+        var builder = new StringBuilder(normalized.Length);
+        foreach (var symbol in normalized)
+        {
+            if (symbol is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9')
+            {
+                builder.Append(char.ToLowerInvariant(symbol));
+                continue;
+            }
+
+            if (Transliteration.TryGetValue(char.ToLowerInvariant(symbol), out var latin))
+            {
+                builder.Append(latin);
+                continue;
+            }
+
+            if (builder.Length == 0 || builder[^1] == '_')
+            {
+                continue;
+            }
+
+            builder.Append('_');
+        }
+
+        var result = builder.ToString().Trim('_');
+        while (result.Contains("__", StringComparison.Ordinal))
+        {
+            result = result.Replace("__", "_", StringComparison.Ordinal);
+        }
+
+        return result.Length > 60 ? result[..60].Trim('_') : result;
+    }
 }
 
 /// <summary>Состояние набора кропов для классификатора.</summary>

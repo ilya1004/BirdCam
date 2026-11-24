@@ -1,0 +1,161 @@
+<UserControl x:Class="BirdCam.UI.Views.ClassifierView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Классификатор видов" Style="{StaticResource H1}" />
+                <Border Background="#1B3A2E"
+                        BorderBrush="{StaticResource AccentBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="9,3"
+                        Margin="14,4,0,0"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="EfficientNet-B2" FontSize="10" Foreground="{StaticResource AccentBrush}" />
+                </Border>
+            </StackPanel>
+            <TextBlock Text="Второй этап: кроп от YOLO → вероятность вида. Здесь только обучение, разметка — на вкладке «Разметка»."
+                       Style="{StaticResource Muted}"
+                       Margin="0,5,0,0" />
+            <TextBlock Text="{Binding ActiveModelText}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+        </StackPanel>
+
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Данные и окружение" Style="{StaticResource H2}" />
+                        <TextBlock Text="{Binding EnvironmentText}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding SplitText}" Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding ClassesSummary}" Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                        <ItemsControl ItemsSource="{Binding Classes}" Margin="0,4,0,0">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding Display}" Foreground="{StaticResource TextBrush}" Margin="0,1" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <TextBlock Text="{Binding LabeledCount, StringFormat='Размечено: {0}'}" Style="{StaticResource Muted}" Margin="0,6,0,0" />
+                        <Button Content="Проверить окружение"
+                                Command="{Binding CheckEnvironmentCommand}"
+                                HorizontalAlignment="Left"
+                                Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Обучение EfficientNet-B2" Style="{StaticResource H2}" />
+                        <Grid Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                <TextBlock Text="Эпох" Style="{StaticResource Muted}" />
+                                <TextBox Text="{Binding Epochs, UpdateSourceTrigger=LostFocus}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="6,0,6,0">
+                                <TextBlock Text="Batch" Style="{StaticResource Muted}" />
+                                <TextBox Text="{Binding Batch, UpdateSourceTrigger=LostFocus}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="6,0,6,0">
+                                <TextBlock Text="Val, %" Style="{StaticResource Muted}" />
+                                <TextBox Text="{Binding ValidationPercent, UpdateSourceTrigger=LostFocus}" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="3" Margin="6,0,0,0">
+                                <TextBlock Text="Устройство" Style="{StaticResource Muted}" />
+                                <TextBox Text="{Binding Device, UpdateSourceTrigger=LostFocus}" />
+                            </StackPanel>
+                        </Grid>
+                        <TextBlock Text="Вход 260×260. Устройство: 0 — GPU (ROCm/CUDA), cpu — без GPU."
+                                   Style="{StaticResource Muted}"
+                                   Margin="0,5,0,0"
+                                   TextWrapping="Wrap" />
+
+                        <WrapPanel Margin="0,10,0,10">
+                            <Button Content="Подготовить train/val" Command="{Binding PrepareSplitCommand}" />
+                            <Button Content="Обучить"
+                                    Command="{Binding TrainCommand}"
+                                    IsEnabled="{Binding CanTrainNow}"
+                                    Style="{StaticResource AccentButton}" />
+                            <Button Content="Остановить"
+                                    Command="{Binding StopTrainingCommand}"
+                                    IsEnabled="{Binding IsTraining}"
+                                    Style="{StaticResource DangerButton}" />
+                        </WrapPanel>
+
+                        <Grid Margin="0,0,0,5">
+                            <TextBlock Text="{Binding ProgressText}" Style="{StaticResource Muted}" />
+                            <TextBlock Text="Идёт обучение…"
+                                       Style="{StaticResource Muted}"
+                                       HorizontalAlignment="Right"
+                                       Visibility="{Binding IsTraining, Converter={StaticResource BoolToVis}}" />
+                        </Grid>
+                        <ProgressBar Value="{Binding ProgressValue, Mode=OneWay}" Minimum="0" Maximum="100" />
+                        <TextBlock Text="{Binding MetricsText}"
+                                   Foreground="{StaticResource AccentBrush}"
+                                   FontWeight="SemiBold"
+                                   Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding StatusText}"
+                                   Foreground="{StaticResource TextBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock Text="Журнал" Style="{StaticResource H2}" />
+                        <TextBox Style="{StaticResource LogBox}"
+                                 Height="300"
+                                 Text="{Binding LogText, Mode=OneWay}"
+                                 TextChanged="OnLogTextChanged" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Результат" Style="{StaticResource H2}" />
+                        <Border Background="#0B0E13"
+                                BorderBrush="{StaticResource BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="9"
+                                Padding="12"
+                                Margin="0,0,0,10"
+                                Visibility="{Binding HasResult, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding ResultText}"
+                                       FontFamily="Cascadia Mono, Consolas"
+                                       FontSize="11.5"
+                                       Foreground="#BFE9D3"
+                                       TextWrapping="Wrap" />
+                        </Border>
+                        <WrapPanel>
+                            <Button Content="Установить и включить"
+                                    Command="{Binding InstallModelCommand}"
+                                    IsEnabled="{Binding HasResult}"
+                                    Style="{StaticResource AccentButton}" />
+                            <Button Content="Выбрать ONNX…" Command="{Binding InstallFromFileCommand}" />
+                            <Button Content="Открыть папку запусков" Command="{Binding OpenRunsFolderCommand}" />
+                        </WrapPanel>
+                        <TextBlock Text="Пока классификатор не установлен, приложение работает как раньше: YOLO находит птицу, подпись — «птица»."
+                                   Style="{StaticResource Muted}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

@@ -53,6 +53,10 @@ public sealed class StorageLayout
 
     public string SpeciesCrops => Path.Combine(Species, "crops");
 
+    public string SpeciesImages => Path.Combine(Species, "images");
+
+    public string SpeciesCatalogFile => Path.Combine(Species, "species.json");
+
     public string SpeciesDataset => Path.Combine(Species, "dataset");
 
     public string SpeciesRuns => Path.Combine(Species, "runs");
@@ -80,6 +84,7 @@ public sealed class StorageLayout
         Directory.CreateDirectory(SpeciesUnlabeled);
         Directory.CreateDirectory(SpeciesSkipped);
         Directory.CreateDirectory(SpeciesCrops);
+        Directory.CreateDirectory(SpeciesImages);
         Directory.CreateDirectory(SpeciesDataset);
         Directory.CreateDirectory(SpeciesRuns);
         Directory.CreateDirectory(SpeciesLogs);

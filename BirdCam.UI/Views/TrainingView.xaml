@@ -11,7 +11,7 @@
         <Grid Grid.Row="0" Margin="0,0,0,14">
             <StackPanel>
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="Обучение вида" Style="{StaticResource H1}" />
+                    <TextBlock Text="Обучение YOLO-детектора" Style="{StaticResource H1}" />
                     <Border Background="#1B3A2E"
                             BorderBrush="{StaticResource AccentBrush}"
                             BorderThickness="1"
@@ -22,9 +22,10 @@
                         <TextBlock Text="YOLO · ultralytics" FontSize="10" Foreground="{StaticResource AccentBrush}" />
                     </Border>
                 </StackPanel>
-                <TextBlock Text="Дообучение детектора на вашем датасете: синица, кропы и YOLO-разметка уже собираются автоматически."
+                <TextBlock Text="Это обучение только детектора: он отвечает «где птица», а не «какой вид». Виды изучает EfficientNet-B2 на вкладке «Классификатор»."
                            Style="{StaticResource Muted}"
-                           Margin="0,5,0,0" />
+                           Margin="0,5,0,0"
+                           TextWrapping="Wrap" />
                 <TextBlock Text="{Binding ActiveModelText}"
                            Style="{StaticResource Muted}"
                            Margin="0,4,0,0"

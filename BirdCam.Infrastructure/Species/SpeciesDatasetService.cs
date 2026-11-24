@@ -128,6 +128,9 @@ public sealed partial class SpeciesDatasetService : ISpeciesDatasetService
             File.Move(source, target);
         }, cancellationToken);
 
+    public Task<int> ResetAssignmentsAsync(CancellationToken cancellationToken = default)
+        => Task.Run(() => ResetAssignmentsCore(cancellationToken), cancellationToken);
+
     public Task<SpeciesSplitResult> PrepareSplitAsync(
         double validationPercent,
         CancellationToken cancellationToken = default)
@@ -222,6 +225,70 @@ public sealed partial class SpeciesDatasetService : ISpeciesDatasetService
             labeled,
             skipped,
             classes.OrderBy(item => item.Name, StringComparer.CurrentCultureIgnoreCase).ToList());
+    }
+
+    private int ResetAssignmentsCore(CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(_layout.SpeciesUnlabeled);
+        var moved = 0;
+
+        if (Directory.Exists(_layout.SpeciesCrops))
+        {
+            foreach (var directory in Directory.EnumerateDirectories(_layout.SpeciesCrops))
+            {
+                foreach (var source in Directory.EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly))
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    if (!ImageExtensions.Contains(Path.GetExtension(source)))
+                    {
+                        continue;
+                    }
+
+                    var target = UniquePath(Path.Combine(_layout.SpeciesUnlabeled, Path.GetFileName(source)));
+                    File.Move(source, target);
+                    moved++;
+                }
+
+                try
+                {
+                    Directory.Delete(directory, recursive: true);
+                }
+                catch (IOException exception)
+                {
+                    _logger.LogWarning(exception, "Не удалось удалить папку вида {Folder}", directory);
+                }
+            }
+        }
+
+        if (Directory.Exists(_layout.SpeciesDataset))
+        {
+            Directory.Delete(_layout.SpeciesDataset, recursive: true);
+        }
+
+        Directory.CreateDirectory(_layout.SpeciesDataset);
+        _logger.LogInformation("Разметка видов сброшена, кропов возвращено: {Count}", moved);
+        return moved;
+    }
+
+    private static string UniquePath(string path)
+    {
+        if (!File.Exists(path))
+        {
+            return path;
+        }
+
+        var directory = Path.GetDirectoryName(path)!;
+        var name = Path.GetFileNameWithoutExtension(path);
+        var extension = Path.GetExtension(path);
+        var suffix = 2;
+        var candidate = Path.Combine(directory, $"{name}-{suffix}{extension}");
+        while (File.Exists(candidate))
+        {
+            suffix++;
+            candidate = Path.Combine(directory, $"{name}-{suffix}{extension}");
+        }
+
+        return candidate;
     }
 
     private SpeciesSplitResult PrepareSplitCore(double validationPercent, CancellationToken cancellationToken)
@@ -357,18 +424,5 @@ public sealed partial class SpeciesDatasetService : ISpeciesDatasetService
     }
 
     internal static string SanitizeClassName(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            return string.Empty;
-        }
-
-        var invalid = Path.GetInvalidFileNameChars();
-        var cleaned = new string(name.Trim()
-            .Select(symbol => invalid.Contains(symbol) || symbol is '/' or '\\' or ':' ? '-' : symbol)
-            .ToArray());
-
-        cleaned = cleaned.Trim(' ', '.');
-        return cleaned.Length > 64 ? cleaned[..64].Trim() : cleaned;
-    }
+        => SpeciesNaming.Slugify(name);
 }

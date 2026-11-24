@@ -1,0 +1,191 @@
+<UserControl x:Class="BirdCam.UI.Views.SpeciesCatalogView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Справочник видов" Style="{StaticResource H1}" />
+                <Border Background="#1B3A2E"
+                        BorderBrush="{StaticResource AccentBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10"
+                        Padding="9,3"
+                        Margin="14,4,0,0"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="Wikipedia" FontSize="10" Foreground="{StaticResource AccentBrush}" />
+                </Border>
+            </StackPanel>
+            <TextBlock Text="Вставьте ссылку на статью — приложение подтянет названия, фото и описание. Проверьте и сохраните."
+                       Style="{StaticResource Muted}"
+                       Margin="0,5,0,0" />
+            <TextBlock Text="{Binding StatusText}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
+        </StackPanel>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="430" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,0">
+                <StackPanel>
+                    <TextBlock Text="Виды" Style="{StaticResource H2}" />
+                    <ListBox ItemsSource="{Binding Species}"
+                             SelectedItem="{Binding SelectedCard}"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             MaxHeight="650"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Border Background="#11161F"
+                                        BorderBrush="{StaticResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="9"
+                                        Padding="8"
+                                        Margin="0,3">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="82" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Border Grid.Column="0"
+                                                Width="76"
+                                                Height="64"
+                                                Background="#0B0E13"
+                                                CornerRadius="7"
+                                                ClipToBounds="True">
+                                            <Image Source="{Binding Image}" Stretch="UniformToFill" />
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="9,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding Title}"
+                                                       Foreground="{StaticResource TextBrush}"
+                                                       FontWeight="SemiBold"
+                                                       TextTrimming="CharacterEllipsis" />
+                                            <TextBlock Text="{Binding Subtitle}"
+                                                       Style="{StaticResource Muted}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Margin="0,3,0,0" />
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button Content="Новый вид" Command="{Binding NewCommand}" Style="{StaticResource AccentButton}" />
+                        <Button Content="Открыть папку фото" Command="{Binding OpenFolderCommand}" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel>
+                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
+                        <StackPanel>
+                            <TextBlock Text="{Binding FormTitle}" Style="{StaticResource H2}" />
+
+                            <TextBlock Text="Ссылка на статью Википедии" Style="{StaticResource Muted}" Margin="0,4,0,4" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Grid.Column="0"
+                                         Text="{Binding WikiInput, UpdateSourceTrigger=PropertyChanged}"
+                                         ToolTip="Например: https://ru.wikipedia.org/wiki/Обыкновенная_лазоревка" />
+                                <Button Grid.Column="1"
+                                        Content="Загрузить"
+                                        Command="{Binding LookupCommand}"
+                                        Style="{StaticResource AccentButton}"
+                                        Margin="8,0,0,0" />
+                            </Grid>
+                            <TextBlock Text="{Binding LookupStatus}" Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0" />
+
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="250" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Border Grid.Column="0"
+                                        Width="240"
+                                        Height="220"
+                                        Background="#0B0E13"
+                                        BorderBrush="{StaticResource BorderBrush}"
+                                        BorderThickness="1"
+                                        CornerRadius="9"
+                                        ClipToBounds="True">
+                                    <Image Source="{Binding PreviewImage}" Stretch="Uniform" />
+                                </Border>
+                                <StackPanel Grid.Column="1" Margin="14,0,0,0">
+                                    <TextBlock Text="Русское название" Style="{StaticResource Muted}" />
+                                    <TextBox Text="{Binding RussianName, UpdateSourceTrigger=LostFocus}" />
+                                    <TextBlock Text="English name" Style="{StaticResource Muted}" Margin="0,8,0,0" />
+                                    <TextBox Text="{Binding EnglishName, UpdateSourceTrigger=LostFocus}" />
+                                    <TextBlock Text="Папка (англ., латиница)" Style="{StaticResource Muted}" Margin="0,8,0,0" />
+                                    <TextBox Text="{Binding FolderName, UpdateSourceTrigger=LostFocus}" />
+                                    <TextBlock Text="Латиница, цифры и _. Например: eurasian_blue_tit."
+                                               Style="{StaticResource Muted}"
+                                               FontSize="10"
+                                               Margin="0,3,0,0" />
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="Описание" Style="{StaticResource Muted}" Margin="0,12,0,4" />
+                            <TextBox Text="{Binding Description, UpdateSourceTrigger=LostFocus}"
+                                     Height="110"
+                                     AcceptsReturn="True"
+                                     TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto" />
+
+                            <Grid Margin="0,8,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0" Margin="0,0,6,0">
+                                    <TextBlock Text="Русская статья" Style="{StaticResource Muted}" />
+                                    <TextBox Text="{Binding WikipediaUrl}" IsReadOnly="True" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Margin="6,0,0,0">
+                                    <TextBlock Text="English article" Style="{StaticResource Muted}" />
+                                    <TextBox Text="{Binding EnglishWikipediaUrl}" IsReadOnly="True" />
+                                </StackPanel>
+                            </Grid>
+
+                            <WrapPanel Margin="0,12,0,0">
+                                <Button Content="Сохранить"
+                                        Command="{Binding SaveCommand}"
+                                        Style="{StaticResource AccentButton}" />
+                                <Button Content="Очистить форму" Command="{Binding NewCommand}" />
+                                <Button Content="Открыть в Википедии" Command="{Binding OpenWikipediaCommand}" />
+                                <Button Content="Удалить вид"
+                                        Command="{Binding DeleteCommand}"
+                                        IsEnabled="{Binding IsEditing}"
+                                        Style="{StaticResource DangerButton}" />
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Text="Как это работает" Style="{StaticResource H2}" />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
+                                       Text="Английское название превращается в имя папки: great_tit, eurasian_blue_tit. В этой папке лежат кропы, и именно это имя попадает в ONNX-классификатор. Русское название — только подпись в интерфейсе." />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="Фото и описание можно править вручную. Если ссылка не подходит, заполните поля сами и сохраните." />
+                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
+                                       Text="Чтобы переименовать папку, измените «Папку» и сохраните: размеченные кропы переедут вместе с папкой." />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

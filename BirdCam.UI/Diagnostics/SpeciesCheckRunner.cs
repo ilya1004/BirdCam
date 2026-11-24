@@ -7,6 +7,7 @@ using BirdCam.Application.Storage;
 using BirdCam.Application.Species;
 using BirdCam.Application.Training;
 using BirdCam.Domain.ValueObjects;
+using BirdCam.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using OpenCvSharp;
 
@@ -49,6 +50,58 @@ internal static class SpeciesCheckRunner
                 return exitCode;
             }
 
+            var wikiUrl = GetOption(args, "--wiki");
+            if (!string.IsNullOrWhiteSpace(wikiUrl))
+            {
+                var wiki = services.GetRequiredService<IWikipediaSpeciesLookup>();
+                var info = await wiki.LookupAsync(wikiUrl);
+                Write($"wiki: ru={info.RussianName}");
+                Write($"wiki: en={info.EnglishName}");
+                Write($"wiki: url={info.WikipediaUrl}");
+                Write($"wiki: en-url={info.EnglishWikipediaUrl}");
+                Write($"wiki: description={info.Description.Length} chars");
+                Write($"wiki: image={info.ImageBytes?.Length ?? 0} bytes {info.ImageExtension}");
+                Write("RESULT: WIKI OK");
+                return 0;
+            }
+
+            if (args.Contains("--reset", StringComparer.OrdinalIgnoreCase))
+            {
+                var moved = await species.ResetAssignmentsAsync();
+                Write($"reset: moved {moved} crops back to unlabeled");
+                Write("RESULT: RESET OK");
+                return 0;
+            }
+
+            var catalogSmokeUrl = GetOption(args, "--catalog-smoke");
+            if (!string.IsNullOrWhiteSpace(catalogSmokeUrl))
+            {
+                var vm = services.GetRequiredService<SpeciesCatalogViewModel>();
+                await vm.EnsureLoadedAsync();
+                vm.WikiInput = catalogSmokeUrl;
+                await vm.LookupCommand.ExecuteAsync(null);
+                Write($"catalog-smoke: ru={vm.RussianName}");
+                Write($"catalog-smoke: en={vm.EnglishName}");
+                Write($"catalog-smoke: folder={vm.FolderName}");
+                Write($"catalog-smoke: image={(vm.PreviewImage is null ? "no" : "yes")}");
+                await vm.SaveCommand.ExecuteAsync(null);
+                Write($"catalog-smoke: status={vm.StatusText}");
+
+                var catalog = services.GetRequiredService<ISpeciesCatalog>();
+                var saved = (await catalog.GetAllAsync())
+                    .FirstOrDefault(item => string.Equals(item.RussianName, vm.RussianName, StringComparison.OrdinalIgnoreCase));
+                if (saved is null)
+                {
+                    Write("RESULT: CATALOG SMOKE FAIL (not saved)");
+                    return 3;
+                }
+
+                Write($"catalog-smoke: saved id={saved.Id}, folder={saved.FolderName}, image={saved.ImageFileName}");
+                await catalog.DeleteAsync(saved.Id);
+                Write("RESULT: CATALOG SMOKE OK (cleaned up)");
+                return 0;
+            }
+
             var classifyPath = GetOption(args, "--classify");
             if (!string.IsNullOrWhiteSpace(classifyPath))
             {
@@ -70,6 +123,14 @@ internal static class SpeciesCheckRunner
 
             await species.ImportCropsAsync();
             var audit = await species.AuditAsync();
+            var catalogService = services.GetRequiredService<ISpeciesCatalog>();
+            var catalogItems = await catalogService.GetAllAsync();
+            Write($"catalog: {catalogItems.Count} species");
+            foreach (var item in catalogItems)
+            {
+                Write($"species {item.RussianName} ({item.EnglishName}) → crops/{item.FolderName}");
+            }
+
             Write($"crops: unlabeled={audit.Unlabeled}, labeled={audit.Labeled}, skipped={audit.Skipped}, classes={audit.ClassCount}");
             foreach (var item in audit.Classes)
             {

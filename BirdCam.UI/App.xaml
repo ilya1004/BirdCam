@@ -30,6 +30,12 @@
             <DataTemplate DataType="{x:Type vm:SpeciesViewModel}">
                 <views:SpeciesView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:SpeciesCatalogViewModel}">
+                <views:SpeciesCatalogView />
+            </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:ClassifierViewModel}">
+                <views:ClassifierView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:SettingsViewModel}">
                 <views:SettingsView />
             </DataTemplate>

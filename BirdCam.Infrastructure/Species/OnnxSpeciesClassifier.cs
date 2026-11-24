@@ -22,6 +22,7 @@ public sealed class OnnxSpeciesClassifier : ISpeciesClassifier, IDisposable
     private static readonly float[] Std = [0.229f, 0.224f, 0.225f];
 
     private readonly ISettingsProvider _settings;
+    private readonly ISpeciesCatalog _catalog;
     private readonly StorageLayout _layout;
     private readonly ILogger<OnnxSpeciesClassifier> _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -31,17 +32,22 @@ public sealed class OnnxSpeciesClassifier : ISpeciesClassifier, IDisposable
     private int _inputSize = 260;
     private DenseTensor<float>? _tensor;
     private byte[]? _pixelBytes;
+    private IReadOnlyDictionary<int, string> _rawClassNames = new Dictionary<int, string>();
     private IReadOnlyDictionary<int, string> _classNames = new Dictionary<int, string>();
     private string _provider = "CPU";
+    private bool _disposed;
 
     public OnnxSpeciesClassifier(
         ISettingsProvider settings,
+        ISpeciesCatalog catalog,
         StorageLayout layout,
         ILogger<OnnxSpeciesClassifier> logger)
     {
         _settings = settings;
+        _catalog = catalog;
         _layout = layout;
         _logger = logger;
+        _catalog.Changed += OnCatalogChanged;
     }
 
     public bool IsAvailable { get; private set; }
@@ -54,6 +60,7 @@ public sealed class OnnxSpeciesClassifier : ISpeciesClassifier, IDisposable
         try
         {
             await Task.Run(InitializeCore, cancellationToken).ConfigureAwait(false);
+            await RefreshDisplayNamesAsync(cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -91,9 +98,65 @@ public sealed class OnnxSpeciesClassifier : ISpeciesClassifier, IDisposable
 
     public void Dispose()
     {
+        _disposed = true;
+        _catalog.Changed -= OnCatalogChanged;
         _session?.Dispose();
         _session = null;
         _gate.Dispose();
+    }
+
+    private async Task RefreshDisplayNamesAsync(CancellationToken cancellationToken)
+    {
+        if (_rawClassNames.Count == 0)
+        {
+            return;
+        }
+
+        var catalog = await _catalog.GetAllAsync(cancellationToken).ConfigureAwait(false);
+        var names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var species in catalog)
+        {
+            names[species.FolderName] = species.RussianName;
+            names[species.EnglishName] = species.RussianName;
+            names[species.RussianName] = species.RussianName;
+        }
+
+        _classNames = _rawClassNames.ToDictionary(
+            pair => pair.Key,
+            pair => names.TryGetValue(pair.Value, out var display) ? display : pair.Value);
+    }
+
+    private void OnCatalogChanged(object? sender, EventArgs e)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _ = ReloadDisplayNamesAsync();
+    }
+
+    private async Task ReloadDisplayNamesAsync()
+    {
+        try
+        {
+            await _gate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                if (!_disposed)
+                {
+                    await RefreshDisplayNamesAsync(CancellationToken.None).ConfigureAwait(false);
+                }
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Не удалось обновить названия видов классификатора");
+        }
     }
 
     private void InitializeCore()
@@ -104,6 +167,7 @@ public sealed class OnnxSpeciesClassifier : ISpeciesClassifier, IDisposable
             _session = null;
             _tensor = null;
             _pixelBytes = null;
+            _rawClassNames = new Dictionary<int, string>();
             _classNames = new Dictionary<int, string>();
             IsAvailable = false;
 
@@ -129,7 +193,8 @@ public sealed class OnnxSpeciesClassifier : ISpeciesClassifier, IDisposable
             }
 
             _session = CreateSession(path, species.UseGpu, out _provider);
-            _classNames = ReadClassNames(_session);
+            _rawClassNames = ReadClassNames(_session);
+            _classNames = _rawClassNames;
             _inputName = _session.InputMetadata.Keys.First();
             var dimensions = _session.InputMetadata[_inputName].Dimensions;
             _inputSize = dimensions.Length >= 4 && dimensions[2] > 0 && dimensions[3] > 0
