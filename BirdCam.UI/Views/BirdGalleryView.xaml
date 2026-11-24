@@ -187,13 +187,13 @@
                                 <DataTemplate>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="Auto" />
+                                            <ColumnDefinition Width="190" />
                                             <ColumnDefinition Width="*" />
                                         </Grid.ColumnDefinitions>
                                         <Border Grid.Column="0"
+                                                Width="180"
                                                 Height="112"
-                                                MinWidth="64"
-                                                MaxWidth="180"
+                                                HorizontalAlignment="Left"
                                                 Background="#0B0E13"
                                                 CornerRadius="5"
                                                 ClipToBounds="True">
@@ -217,18 +217,28 @@
 
                         <Grid Grid.Row="2" Margin="0,8,0,0">
                             <StackPanel Orientation="Horizontal">
-                                <Button Content="‹"
+                                <Button Content="← Назад"
                                         Command="{Binding PreviousPageCommand}"
                                         IsEnabled="{Binding CanPrevious}"
-                                        Width="40" />
+                                        MinWidth="112"
+                                        MinHeight="34"
+                                        Padding="14,7"
+                                        FontSize="12"
+                                        FontWeight="SemiBold" />
                                 <TextBlock Text="{Binding PageText}"
                                            Foreground="{StaticResource TextBrush}"
+                                           FontSize="13"
+                                           FontWeight="SemiBold"
                                            VerticalAlignment="Center"
-                                           Margin="10,0" />
-                                <Button Content="›"
+                                           Margin="14,0" />
+                                <Button Content="Вперёд →"
                                         Command="{Binding NextPageCommand}"
                                         IsEnabled="{Binding CanNext}"
-                                        Width="40" />
+                                        MinWidth="120"
+                                        MinHeight="34"
+                                        Padding="14,7"
+                                        FontSize="12"
+                                        FontWeight="SemiBold" />
                             </StackPanel>
                             <TextBlock Text="{Binding TotalText}"
                                        Style="{StaticResource Muted}"
