@@ -76,6 +76,8 @@ public sealed record SpeciesOption(string FolderName, string RussianName, string
     public string Display => string.IsNullOrWhiteSpace(EnglishName)
         ? RussianName
         : $"{RussianName} ({EnglishName})";
+
+    public override string ToString() => Display;
 }
 
 /// <summary>Строка списка размеченных классов.</summary>

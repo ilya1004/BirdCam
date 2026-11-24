@@ -8,146 +8,149 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,14">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="Разметка видов" Style="{StaticResource H1}" />
-                <Border Background="#1B3A2E"
-                        BorderBrush="{StaticResource AccentBrush}"
-                        BorderThickness="1"
-                        CornerRadius="10"
-                        Padding="9,3"
-                        Margin="14,4,0,0"
-                        VerticalAlignment="Center">
-                    <TextBlock Text="кропы для классификатора" FontSize="10" Foreground="{StaticResource AccentBrush}" />
-                </Border>
+        <Grid Grid.Row="0" Margin="0,0,0,14">
+            <StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="Разметка видов" Style="{StaticResource H1}" />
+                    <Border Background="#1B3A2E"
+                            BorderBrush="{StaticResource AccentBrush}"
+                            BorderThickness="1"
+                            CornerRadius="10"
+                            Padding="9,3"
+                            Margin="14,4,0,0"
+                            VerticalAlignment="Center">
+                        <TextBlock Text="кропы для классификатора" FontSize="10" Foreground="{StaticResource AccentBrush}" />
+                    </Border>
+                </StackPanel>
+                <TextBlock Text="Каждый кроп получает вид из справочника. Папки на диске — английские, подписи — русские."
+                           Style="{StaticResource Muted}"
+                           Margin="0,5,0,0" />
+                <TextBlock Text="{Binding SpeciesCountText}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
             </StackPanel>
-            <TextBlock Text="Каждый кроп получает вид из справочника. Папки на диске — английские, подписи — русские."
-                       Style="{StaticResource Muted}"
-                       Margin="0,5,0,0" />
-            <TextBlock Text="{Binding SpeciesCountText}" Style="{StaticResource Muted}" Margin="0,4,0,0" />
-        </StackPanel>
+        </Grid>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="470" />
+                <ColumnDefinition Width="520" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
 
-            <ScrollViewer Grid.Column="0"
-                          VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled"
-                          Margin="0,0,10,0">
-                <StackPanel>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="1 · Текущий кроп" Style="{StaticResource H2}" />
+            <Border Grid.Column="0" Style="{StaticResource Card}" Margin="0,0,10,0">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
 
-                            <Border Background="#0B0E13"
-                                    BorderBrush="{StaticResource BorderBrush}"
-                                    BorderThickness="1"
-                                    CornerRadius="9"
-                                    Height="340"
-                                    Margin="0,0,0,8">
-                                <Grid>
-                                    <Image Source="{Binding CurrentCropImage}" Stretch="Uniform" />
-                                    <TextBlock Text="Нет неразмеченных кропов"
-                                               Style="{StaticResource Muted}"
-                                               HorizontalAlignment="Center"
-                                               VerticalAlignment="Center"
-                                               Visibility="{Binding CurrentCropImage, Converter={StaticResource NullToVis}}" />
-                                </Grid>
-                            </Border>
+                    <TextBlock Grid.Row="0" Text="Текущий кроп" Style="{StaticResource H2}" />
 
-                            <TextBlock Text="{Binding CurrentCropName}"
-                                       Foreground="{StaticResource TextBrush}"
-                                       TextTrimming="CharacterEllipsis" />
-                            <TextBlock Text="{Binding RemainingText}" Style="{StaticResource Muted}" Margin="0,2,0,10" />
-
-                            <TextBlock Text="Вид из справочника" Style="{StaticResource Muted}" Margin="0,0,0,4" />
-                            <ComboBox ItemsSource="{Binding SpeciesOptions}"
-                                      DisplayMemberPath="Display"
-                                      SelectedItem="{Binding SelectedSpecies}" />
-                            <TextBlock Text="Нет нужного вида? Добавьте его на вкладке «Справочник»."
+                    <Border Grid.Row="1"
+                            Background="#0B0E13"
+                            BorderBrush="{StaticResource BorderBrush}"
+                            BorderThickness="1"
+                            CornerRadius="9"
+                            Margin="0,0,0,10"
+                            MinHeight="300">
+                        <Grid>
+                            <Image Source="{Binding CurrentCropImage}" Stretch="Uniform" />
+                            <TextBlock Text="Нет неразмеченных кропов"
                                        Style="{StaticResource Muted}"
-                                       TextWrapping="Wrap"
-                                       Margin="0,5,0,0" />
-
-                            <WrapPanel Margin="0,12,0,0">
-                                <Button Content="Назначить"
-                                        Command="{Binding AssignCommand}"
-                                        IsEnabled="{Binding CanAssign}"
-                                        Style="{StaticResource AccentButton}" />
-                                <Button Content="Пропустить"
-                                        Command="{Binding SkipCommand}"
-                                        IsEnabled="{Binding HasCurrentCrop}" />
-                                <Button Content="Обновить" Command="{Binding RefreshCommand}" />
-                            </WrapPanel>
-                        </StackPanel>
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       Visibility="{Binding CurrentCropImage, Converter={StaticResource NullToVis}}" />
+                        </Grid>
                     </Border>
 
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="2 · Размеченные классы" Style="{StaticResource H2}" />
-                            <ItemsControl ItemsSource="{Binding Classes}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
+                    <StackPanel Grid.Row="2">
+                        <TextBlock Text="{Binding CurrentCropName}"
+                                   Foreground="{StaticResource TextBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding RemainingText}" Style="{StaticResource Muted}" Margin="0,2,0,10" />
+
+                        <TextBlock Text="Вид из справочника" Style="{StaticResource Muted}" Margin="0,0,0,4" />
+                        <ComboBox ItemsSource="{Binding SpeciesOptions}"
+                                  SelectedItem="{Binding SelectedSpecies}" />
+                        <TextBlock Text="Нет нужного вида? Добавьте его на вкладке «Справочник»."
+                                   Style="{StaticResource Muted}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,5,0,0" />
+
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button Content="Назначить"
+                                    Command="{Binding AssignCommand}"
+                                    IsEnabled="{Binding CanAssign}"
+                                    Style="{StaticResource AccentButton}" />
+                            <Button Content="Пропустить"
+                                    Command="{Binding SkipCommand}"
+                                    IsEnabled="{Binding HasCurrentCrop}" />
+                            <Button Content="Обновить" Command="{Binding RefreshCommand}" />
+                        </WrapPanel>
+
+                        <TextBlock Text="{Binding StatusText}"
+                                   Style="{StaticResource Muted}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,8,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Style="{StaticResource Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <StackPanel Grid.Row="0">
+                        <TextBlock Text="Размеченные классы" Style="{StaticResource H2}" />
+                        <TextBlock Text="Кропы уже разложены по английским папкам видов."
+                                   Style="{StaticResource Muted}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,8" />
+                    </StackPanel>
+
+                    <ScrollViewer Grid.Row="1"
+                                  VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding Classes}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#11161F"
+                                            BorderBrush="{StaticResource BorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="10,7"
+                                            Margin="0,0,0,5">
                                         <TextBlock Text="{Binding Display}"
-                                                   Foreground="{StaticResource TextBrush}"
-                                                   Margin="0,2" />
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock Text="{Binding ClassesSummary}"
-                                       Style="{StaticResource Muted}"
-                                       TextWrapping="Wrap"
-                                       Margin="0,6,0,0" />
-                            <TextBlock Text="{Binding LabeledCount, StringFormat='Размечено: {0}'}"
-                                       Style="{StaticResource Muted}"
-                                       Margin="0,8,0,0" />
-                            <TextBlock Text="{Binding UnlabeledCount, StringFormat='Неразмечено: {0}'}"
-                                       Style="{StaticResource Muted}" />
-                            <TextBlock Text="{Binding SkippedCount, StringFormat='Пропущено: {0}'}"
-                                       Style="{StaticResource Muted}" />
-                            <WrapPanel Margin="0,8,0,0">
-                                <Button Content="Открыть папку видов" Command="{Binding OpenFolderCommand}" />
-                                <Button Content="Сбросить разметку"
-                                        Command="{Binding ResetAssignmentsCommand}"
-                                        Style="{StaticResource DangerButton}" />
-                            </WrapPanel>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </ScrollViewer>
+                                                   Foreground="{StaticResource TextBrush}" />
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
 
-            <ScrollViewer Grid.Column="1"
-                          VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled">
-                <StackPanel>
-                    <Border Style="{StaticResource Card}" Margin="0,0,0,12">
-                        <StackPanel>
-                            <TextBlock Text="Как размечать" Style="{StaticResource H2}" />
-                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap"
-                                       Text="1. Откройте «Справочник» и добавьте вид по ссылке на Википедию. Приложение подтянет русское и английское названия, фото и описание; вы проверяете и сохраняете." />
-                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                       Text="2. Здесь выберите вид и нажмите «Назначить». Кроп переместится в английскую папку вида." />
-                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                       Text="3. Для обучения нужно минимум два вида и по 10 кропов. Обучение — на отдельной вкладке «Классификатор»." />
-                            <TextBlock Style="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,6,0,0"
-                                       Text="Английские папки нужны для стабильных имён классов в ONNX; русские названия остаются только для интерфейса." />
-                        </StackPanel>
-                    </Border>
-
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <TextBlock Text="{Binding StatusText}" Style="{StaticResource H2}" />
-                            <TextBlock Text="Детектор находит птицу, а классификатор видов получает только кроп. Детектор не различает виды — он отвечает только «где птица»."
-                                       Style="{StaticResource Muted}"
-                                       TextWrapping="Wrap"
-                                       Margin="0,6,0,0" />
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </ScrollViewer>
+                    <StackPanel Grid.Row="2" Margin="0,10,0,0">
+                        <TextBlock Text="{Binding ClassesSummary}"
+                                   Style="{StaticResource Muted}"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding LabeledCount, StringFormat='Размечено: {0}'}"
+                                   Style="{StaticResource Muted}"
+                                   Margin="0,8,0,0" />
+                        <TextBlock Text="{Binding UnlabeledCount, StringFormat='Неразмечено: {0}'}"
+                                   Style="{StaticResource Muted}" />
+                        <TextBlock Text="{Binding SkippedCount, StringFormat='Пропущено: {0}'}"
+                                   Style="{StaticResource Muted}" />
+                        <WrapPanel Margin="0,10,0,0">
+                            <Button Content="Открыть папку видов" Command="{Binding OpenFolderCommand}" />
+                            <Button Content="Сбросить разметку"
+                                    Command="{Binding ResetAssignmentsCommand}"
+                                    Style="{StaticResource DangerButton}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </Grid>
+            </Border>
         </Grid>
     </Grid>
 </UserControl>

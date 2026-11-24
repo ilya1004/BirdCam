@@ -1,3 +1,4 @@
+using BirdCam.Application.Species;
 using BirdCam.Domain.ValueObjects;
 
 namespace BirdCam.Tests;
@@ -18,6 +19,14 @@ public sealed class SpeciesPredictionTests
 
         Assert.Equal("синица", bird.DisplayLabel);
         Assert.Equal(0.91, bird.DisplayConfidence, 3);
+    }
+
+    [Fact]
+    public void SpeciesOption_ToString_IsHumanReadable()
+    {
+        var option = new SpeciesOption("great_tit", "Синица", "Great tit");
+
+        Assert.Equal("Синица (Great tit)", option.ToString());
     }
 
     [Fact]
