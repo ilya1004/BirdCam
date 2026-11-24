@@ -30,6 +30,7 @@ public sealed class BirdWatcher : IBirdWatcher
     private CancellationTokenSource? _cts;
     private Task? _loop;
     private DateTimeOffset _lastSavedAt = DateTimeOffset.MinValue;
+    private int _saveInProgress;
     private volatile string _status = "выключено";
 
     public BirdWatcher(
@@ -63,6 +64,8 @@ public sealed class BirdWatcher : IBirdWatcher
     public string Status => _status;
 
     public event EventHandler<BirdObservation>? BirdObserved;
+
+    public event EventHandler<BirdDetections>? DetectionsUpdated;
 
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
@@ -160,6 +163,8 @@ public sealed class BirdWatcher : IBirdWatcher
                 using (frame)
                 {
                     var birds = await _detector.DetectAsync(frame, cancellationToken).ConfigureAwait(false);
+                    var detectedAt = _timeProvider.GetUtcNow();
+                    DetectionsUpdated?.Invoke(this, new BirdDetections(detectedAt, birds));
 
                     if (birds.Count == 0)
                     {
@@ -173,10 +178,20 @@ public sealed class BirdWatcher : IBirdWatcher
                         var now = _timeProvider.GetUtcNow();
                         var cooldown = TimeSpan.FromSeconds(Math.Max(1, settings.Detection.CooldownSeconds));
 
-                        if (now - _lastSavedAt >= cooldown)
+                        if (now - _lastSavedAt >= cooldown &&
+                            Interlocked.CompareExchange(ref _saveInProgress, 1, 0) == 0)
                         {
                             _lastSavedAt = now;
-                            await HandleObservationAsync(frame, birds, settings, now, cancellationToken).ConfigureAwait(false);
+                            try
+                            {
+                                var snapshot = CloneFrame(frame);
+                                _ = SaveObservationAsync(snapshot, birds, settings, now, cancellationToken);
+                            }
+                            catch (Exception exception)
+                            {
+                                Interlocked.Exchange(ref _saveInProgress, 0);
+                                _logger.LogWarning(exception, "Не удалось запустить фоновое сохранение птицы");
+                            }
                         }
                     }
                 }
@@ -200,6 +215,40 @@ public sealed class BirdWatcher : IBirdWatcher
                 break;
             }
         }
+    }
+
+    private async Task SaveObservationAsync(
+        VideoFrame frame,
+        IReadOnlyList<DetectedBird> birds,
+        AppSettings settings,
+        DateTimeOffset now,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await HandleObservationAsync(frame, birds, settings, now, cancellationToken).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // приложение останавливается
+        }
+        catch (Exception exception)
+        {
+            _status = "ошибка сохранения";
+            _logger.LogError(exception, "Ошибка сохранения наблюдения");
+        }
+        finally
+        {
+            frame.Dispose();
+            Interlocked.Exchange(ref _saveInProgress, 0);
+        }
+    }
+
+    private static VideoFrame CloneFrame(VideoFrame source)
+    {
+        var clone = VideoFrame.Rent(source.Width, source.Height, source.Timestamp);
+        source.Span.CopyTo(clone.Pixels);
+        return clone;
     }
 
     private async Task HandleObservationAsync(

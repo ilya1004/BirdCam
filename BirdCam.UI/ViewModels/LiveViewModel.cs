@@ -74,7 +74,7 @@ public sealed partial class LiveViewModel : ObservableObject, IDisposable
         };
         _timer.Tick += OnFrameTick;
 
-        _overlayTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _overlayTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
         _overlayTimer.Tick += (_, _) =>
         {
             _overlayTimer.Stop();
@@ -86,6 +86,7 @@ public sealed partial class LiveViewModel : ObservableObject, IDisposable
         _go2RtcTimer.Start();
 
         _watcher.BirdObserved += OnBirdObserved;
+        _watcher.DetectionsUpdated += OnDetectionsUpdated;
 
         IsRunning = _frames.IsRunning;
         IsDetectionEnabled = _watcher.IsRunning;
@@ -303,6 +304,7 @@ public sealed partial class LiveViewModel : ObservableObject, IDisposable
         _overlayTimer.Stop();
         _go2RtcTimer.Stop();
         _watcher.BirdObserved -= OnBirdObserved;
+        _watcher.DetectionsUpdated -= OnDetectionsUpdated;
     }
 
     partial void OnIsDetectionEnabledChanged(bool value)
@@ -369,18 +371,33 @@ public sealed partial class LiveViewModel : ObservableObject, IDisposable
 
         dispatcher.BeginInvoke(new Action(() =>
         {
-            Detections = observation.Birds.ToArray();
             var best = observation.Birds.MaxBy(bird => bird.DisplayConfidence);
             LastEventText = $"{observation.Timestamp.ToLocalTime():HH:mm:ss} · {best?.DisplayLabel ?? "птица"} · объектов: {observation.Birds.Count}";
             LastSnapshotPath = observation.ImagePath;
             LastSnapshot = ImageLoader.Load(observation.ImagePath);
             TodayBirds += observation.Birds.Count;
 
-            _overlayTimer.Stop();
-            _overlayTimer.Start();
-
             MediaAdded?.Invoke(this, EventArgs.Empty);
             DatasetAdded?.Invoke(this, EventArgs.Empty);
+        }));
+    }
+
+    private void OnDetectionsUpdated(object? sender, BirdDetections detections)
+    {
+        var dispatcher = System.Windows.Application.Current?.Dispatcher;
+        if (dispatcher is null)
+        {
+            return;
+        }
+
+        dispatcher.BeginInvoke(new Action(() =>
+        {
+            Detections = detections.Birds.ToArray();
+            _overlayTimer.Stop();
+            if (detections.Birds.Count > 0)
+            {
+                _overlayTimer.Start();
+            }
         }));
     }
 

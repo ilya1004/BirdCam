@@ -150,6 +150,11 @@ dotnet run --project BirdCam.UI
     `/api/xiaomi?id=…&region=…`, сопоставить `did`, заменить только хост в URL
     и вызвать `PUT /api/streams?name=…&src=…`. Токен и URL с секретами не логировать.
     Парсер — `XiaomiCameraConfigParser`, тесты — `XiaomiCameraConfigParserTests`.
+22. Рамки в прямом эфире нельзя обновлять только по `BirdObserved`: это событие
+    срабатывает раз в cooldown (30 с) и после классификации. Для UI использовать
+    `BirdWatcher.DetectionsUpdated` на каждой детекции (включая пустой список).
+    Сохранение кадра/Telegram — в фоне, чтобы сеть не блокировала детекцию.
+    `_saveInProgress` не даёт запускать параллельные сохранения.
 
 ## 5. Соглашения кода
 
