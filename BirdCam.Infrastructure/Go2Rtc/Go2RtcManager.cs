@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Text;
 using BirdCam.Application.Abstractions;
 using BirdCam.Application.Settings;
 using Microsoft.Extensions.Logging;
@@ -16,17 +17,21 @@ public sealed class Go2RtcManager : IGo2RtcManager, IDisposable
     private readonly ISettingsProvider _settings;
     private readonly ILogger<Go2RtcManager> _logger;
     private readonly HttpClient _http;
+    private readonly HttpClient _fixHttp;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _sync = new();
+    private readonly object _fixSync = new();
 
     private Process? _process;
     private bool _startedByApp;
+    private DateTime _lastCameraFixAttempt = DateTime.MinValue;
 
     public Go2RtcManager(ISettingsProvider settings, ILogger<Go2RtcManager> logger)
     {
         _settings = settings;
         _logger = logger;
         _http = new HttpClient { Timeout = TimeSpan.FromSeconds(2) };
+        _fixHttp = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
     }
 
     public bool IsManagedProcessRunning
@@ -69,6 +74,18 @@ public sealed class Go2RtcManager : IGo2RtcManager, IDisposable
     }
 
     public async Task<Go2RtcStatus> EnsureAvailableAsync(CancellationToken cancellationToken = default)
+    {
+        var status = await EnsureAvailableCoreAsync(cancellationToken).ConfigureAwait(false);
+        if (!status.Available)
+        {
+            return status;
+        }
+
+        var fix = await TryFixCameraAddressAsync(cancellationToken).ConfigureAwait(false);
+        return fix is null ? status : status with { Message = status.Message + " · " + fix };
+    }
+
+    private async Task<Go2RtcStatus> EnsureAvailableCoreAsync(CancellationToken cancellationToken = default)
     {
         var status = await CheckAsync(cancellationToken).ConfigureAwait(false);
         if (status.Available)
@@ -238,6 +255,7 @@ public sealed class Go2RtcManager : IGo2RtcManager, IDisposable
         }
 
         _http.Dispose();
+        _fixHttp.Dispose();
         _gate.Dispose();
     }
 
@@ -302,6 +320,104 @@ public sealed class Go2RtcManager : IGo2RtcManager, IDisposable
         var configured = _settings.Current.Camera.Go2RtcApiUrl;
         var url = string.IsNullOrWhiteSpace(configured) ? "http://127.0.0.1:1984" : configured.Trim();
         return url.TrimEnd('/');
+    }
+
+    /// <summary>
+    /// Раз в минуту сверяет LAN-IP камеры в конфиге go2rtc с данными Xiaomi
+    /// и обновляет поток через API go2rtc. Это лечит ситуацию «роутер выдал
+    /// камере другой IP» без перезапуска приложения.
+    /// </summary>
+    private async Task<string?> TryFixCameraAddressAsync(CancellationToken cancellationToken)
+    {
+        lock (_fixSync)
+        {
+            if (DateTime.UtcNow - _lastCameraFixAttempt < TimeSpan.FromMinutes(1))
+            {
+                return null;
+            }
+
+            _lastCameraFixAttempt = DateTime.UtcNow;
+        }
+
+        try
+        {
+            var api = GetApiBaseUrl();
+            using var configResponse = await _fixHttp
+                .GetAsync(api + "/api/config", cancellationToken)
+                .ConfigureAwait(false);
+            if (!configResponse.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            var config = Encoding.UTF8.GetString(
+                await configResponse.Content.ReadAsByteArrayAsync(cancellationToken).ConfigureAwait(false));
+            var streamName = GetStreamName();
+            var stream = XiaomiCameraConfigParser.FindStream(config, streamName);
+            if (stream is null)
+            {
+                return null;
+            }
+
+            var cloudUrl =
+                $"{api}/api/xiaomi?id={Uri.EscapeDataString(stream.User)}" +
+                $"&region={Uri.EscapeDataString(stream.Region)}";
+            var sources = await _fixHttp.GetStringAsync(cloudUrl, cancellationToken).ConfigureAwait(false);
+            var actualHost = XiaomiCameraConfigParser.SelectCameraHost(sources, stream.Did, stream.Model);
+            if (string.IsNullOrWhiteSpace(actualHost) ||
+                string.Equals(actualHost, stream.Host, StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
+            var updatedUrl = XiaomiCameraConfigParser.ReplaceHost(stream.Url, actualHost);
+            var updateUrl =
+                $"{api}/api/streams?name={Uri.EscapeDataString(streamName)}" +
+                $"&src={Uri.EscapeDataString(updatedUrl)}";
+            using var content = new StringContent(string.Empty);
+            using var response = await _fixHttp
+                .PutAsync(updateUrl, content, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning(
+                    "Не удалось автоматически обновить IP камеры {Old} -> {New}: HTTP {Status}",
+                    stream.Host,
+                    actualHost,
+                    (int)response.StatusCode);
+                return null;
+            }
+
+            _logger.LogInformation(
+                "IP камеры изменился: {Old} -> {New}; поток go2rtc обновлён автоматически",
+                stream.Host,
+                actualHost);
+            return $"камера переехала на {actualHost}, поток обновлён";
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.LogDebug(exception, "Не удалось автоматически проверить IP Xiaomi-камеры");
+            return null;
+        }
+    }
+
+    private string GetStreamName()
+    {
+        try
+        {
+            var path = new Uri(_settings.Current.Camera.RtspUrl).AbsolutePath.Trim('/');
+            var name = path.Split('/', StringSplitOptions.RemoveEmptyEntries).LastOrDefault();
+            return string.IsNullOrWhiteSpace(name) ? "c200" : name;
+        }
+        catch (Exception)
+        {
+            return "c200";
+        }
     }
 
     private static string? ResolveExecutable(string configuredPath)

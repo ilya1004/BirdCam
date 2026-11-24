@@ -61,7 +61,8 @@ dotnet run --project BirdCam.UI
 - `BirdCam.UI/App.xaml.cs` — DI, старт/остановка go2rtc, запуск окна, CLI-режимы;
 - `BirdCam.Infrastructure/Capture/OpenCvFrameSource.cs` — RTSP-захват;
 - `BirdCam.Infrastructure/Detection/OnnxBirdDetector.cs` — ONNX + DirectML;
-- `BirdCam.Infrastructure/Go2Rtc/Go2RtcManager.cs` — жизненный цикл go2rtc;
+- `BirdCam.Infrastructure/Go2Rtc/Go2RtcManager.cs` — жизненный цикл go2rtc и автокоррекция IP камеры;
+- `BirdCam.Infrastructure/Go2Rtc/XiaomiCameraConfigParser.cs` — разбор streams и выбор актуального IP из /api/xiaomi;
 - `BirdCam.Application/Services/BirdWatcher.cs` — фоновая детекция и датасет;
 - `BirdCam.Application/Services/TrainingService.cs` — сценарий обучения и установка модели;
 - `BirdCam.Infrastructure/Training/TrainingDataService.cs` — аудит датасета и train/val;
@@ -143,6 +144,12 @@ dotnet run --project BirdCam.UI
 20. «Сброс разметки» возвращает все файлы из `species/crops/**` в
     `species/unlabeled`, удаляет пустые папки и `species/dataset`; справочник
     и фото не трогает.
+21. IP Xiaomi-камеры может измениться после перезагрузки роутера. `Go2RtcManager`
+    при старте и в `EnsureAvailableAsync` (раз в минуту) обязан:
+    прочитать `/api/config`, найти `streams.<name>` Xiaomi-источник, запросить
+    `/api/xiaomi?id=…&region=…`, сопоставить `did`, заменить только хост в URL
+    и вызвать `PUT /api/streams?name=…&src=…`. Токен и URL с секретами не логировать.
+    Парсер — `XiaomiCameraConfigParser`, тесты — `XiaomiCameraConfigParserTests`.
 
 ## 5. Соглашения кода
 
@@ -273,6 +280,12 @@ BirdCam.UI.exe --species-check --install C:\path\species.onnx
   параллельные списки в БД/настройках. Пустой файл `[]` — нормальное состояние.
 - **`--catalog-smoke`** добавляет и удаляет тестовый вид; запускать только на
   своём профиле и проверять, что после него `species.json` снова пуст.
+- **Смена IP камеры.** После перезагрузки роутера C200 может получить новый IP;
+  не просить пользователя править YAML вручную. `Go2RtcManager` обязан обновить
+  поток через `/api/streams`; проверка — подменить IP в `go2rtc.yaml` на заведомо
+  чужой, запустить `--smoke` и убедиться, что конфиг вернулся к реальному IP.
+- **Секреты go2rtc.** `/api/config` и `go2rtc.yaml` содержат Xiaomi-токен;
+  читать можно, логировать нельзя. В логи и сообщения — только старый/новый IP.
 
 ## 9. Git
 
