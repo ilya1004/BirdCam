@@ -77,6 +77,15 @@ public interface ISpeciesGalleryService
     Task<IReadOnlyList<SpeciesGalleryPhoto>> GetPhotosAsync(
         string folderName,
         CancellationToken cancellationToken = default);
+
+    Task<SpeciesGalleryPage> GetPhotosPageAsync(
+        string folderName,
+        int offset,
+        int limit,
+        SpeciesPhotoSort sort = SpeciesPhotoSort.Newest,
+        string? search = null,
+        DateTimeOffset? fromUtc = null,
+        CancellationToken cancellationToken = default);
 }
 
 /// <summary>Python-обучение EfficientNet-B2 и экспорт в ONNX.</summary>

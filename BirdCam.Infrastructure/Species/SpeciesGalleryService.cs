@@ -68,8 +68,22 @@ public sealed class SpeciesGalleryService : ISpeciesGalleryService
             .ToList();
     }
 
-    public Task<IReadOnlyList<SpeciesGalleryPhoto>> GetPhotosAsync(
+    public async Task<IReadOnlyList<SpeciesGalleryPhoto>> GetPhotosAsync(
         string folderName,
+        CancellationToken cancellationToken = default)
+    {
+        var page = await GetPhotosPageAsync(folderName, 0, 500, SpeciesPhotoSort.Newest, null, null, cancellationToken)
+            .ConfigureAwait(false);
+        return page.Photos;
+    }
+
+    public Task<SpeciesGalleryPage> GetPhotosPageAsync(
+        string folderName,
+        int offset,
+        int limit,
+        SpeciesPhotoSort sort = SpeciesPhotoSort.Newest,
+        string? search = null,
+        DateTimeOffset? fromUtc = null,
         CancellationToken cancellationToken = default)
         => Task.Run(() =>
         {
@@ -77,9 +91,10 @@ public sealed class SpeciesGalleryService : ISpeciesGalleryService
             var directory = Path.Combine(_layout.SpeciesCrops, folder);
             if (!Directory.Exists(directory))
             {
-                return (IReadOnlyList<SpeciesGalleryPhoto>)[];
+                return new SpeciesGalleryPage([], 0);
             }
 
+            var searchText = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
             var photos = Directory
                 .EnumerateFiles(directory, "*", SearchOption.TopDirectoryOnly)
                 .Where(path => ImageExtensions.Contains(Path.GetExtension(path)))
@@ -87,12 +102,41 @@ public sealed class SpeciesGalleryService : ISpeciesGalleryService
                     Path.GetFileName(path),
                     path,
                     GetCapturedAt(path)))
-                .OrderByDescending(item => item.CapturedAtUtc)
-                .ThenBy(item => item.FileName, StringComparer.OrdinalIgnoreCase)
+                .Where(item => searchText is null ||
+                               item.FileName.Contains(searchText, StringComparison.CurrentCultureIgnoreCase))
+                .Where(item => fromUtc is null || item.CapturedAtUtc >= fromUtc.Value)
                 .ToList();
 
-            _logger.LogDebug("Галерея вида {Folder}: {Count} фото", folder, photos.Count);
-            return (IReadOnlyList<SpeciesGalleryPhoto>)photos;
+            photos = sort switch
+            {
+                SpeciesPhotoSort.Oldest => photos
+                    .OrderBy(item => item.CapturedAtUtc)
+                    .ThenBy(item => item.FileName, StringComparer.OrdinalIgnoreCase)
+                    .ToList(),
+                SpeciesPhotoSort.Name => photos
+                    .OrderBy(item => item.FileName, StringComparer.CurrentCultureIgnoreCase)
+                    .ToList(),
+                SpeciesPhotoSort.NameDescending => photos
+                    .OrderByDescending(item => item.FileName, StringComparer.CurrentCultureIgnoreCase)
+                    .ToList(),
+                _ => photos
+                    .OrderByDescending(item => item.CapturedAtUtc)
+                    .ThenBy(item => item.FileName, StringComparer.OrdinalIgnoreCase)
+                    .ToList()
+            };
+
+            var total = photos.Count;
+            var safeLimit = Math.Clamp(limit, 1, 500);
+            var safeOffset = Math.Clamp(offset, 0, total);
+            var page = photos.Skip(safeOffset).Take(safeLimit).ToList();
+            _logger.LogDebug(
+                "Галерея вида {Folder}: {Count}/{Total} фото, page offset {Offset}, sort {Sort}",
+                folder,
+                page.Count,
+                total,
+                safeOffset,
+                sort);
+            return new SpeciesGalleryPage(page, total);
         }, cancellationToken);
 
     private int CountImages(string folderName)
@@ -133,7 +177,7 @@ public sealed class SpeciesGalleryService : ISpeciesGalleryService
                 DateTimeStyles.AssumeLocal,
                 out var timestamp))
         {
-            return new DateTimeOffset(timestamp);
+            return new DateTimeOffset(timestamp).ToUniversalTime();
         }
 
         return new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);

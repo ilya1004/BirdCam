@@ -57,6 +57,61 @@ public sealed class SpeciesGalleryServiceTests : IDisposable
             () => _gallery.GetPhotosAsync("../unlabeled"));
     }
 
+    [Fact]
+    public async Task Gallery_PaginatesSortsAndFilters()
+    {
+        await _catalog.SaveAsync(new SpeciesDraft
+        {
+            RussianName = "Синица",
+            EnglishName = "Great tit",
+            FolderName = "great_tit"
+        });
+
+        var folder = Path.Combine(_layout.SpeciesCrops, "great_tit");
+        for (var index = 0; index < 120; index++)
+        {
+            var stamp = new DateTime(2026, 11, 1).AddMinutes(index);
+            var name = $"{stamp:yyyyMMdd_HHmmss}_000_{index:0000}_crop.jpg";
+            await File.WriteAllBytesAsync(Path.Combine(folder, name), [0xFF]);
+        }
+
+        var first = await _gallery.GetPhotosPageAsync(
+            "great_tit",
+            0,
+            50,
+            SpeciesPhotoSort.Newest);
+        Assert.Equal(120, first.TotalCount);
+        Assert.Equal(50, first.Photos.Count);
+        Assert.Contains("_0119_", first.Photos[0].FileName);
+
+        var second = await _gallery.GetPhotosPageAsync(
+            "great_tit",
+            50,
+            50,
+            SpeciesPhotoSort.Oldest);
+        Assert.Equal(50, second.Photos.Count);
+        Assert.DoesNotContain(second.Photos, item => item.FileName == first.Photos[0].FileName);
+
+        var search = await _gallery.GetPhotosPageAsync(
+            "great_tit",
+            0,
+            20,
+            SpeciesPhotoSort.Name,
+            "_0055_");
+        Assert.Equal(1, search.TotalCount);
+        Assert.All(search.Photos, item => Assert.Contains("_0055_", item.FileName));
+
+        var localFrom = new DateTime(2026, 11, 1).AddHours(1);
+        var filteredByDate = await _gallery.GetPhotosPageAsync(
+            "great_tit",
+            0,
+            10,
+            SpeciesPhotoSort.Newest,
+            null,
+            new DateTimeOffset(localFrom, TimeZoneInfo.Local.GetUtcOffset(localFrom)));
+        Assert.Equal(60, filteredByDate.TotalCount);
+    }
+
     public void Dispose()
     {
         try

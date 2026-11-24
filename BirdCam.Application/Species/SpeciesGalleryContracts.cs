@@ -17,3 +17,17 @@ public sealed record SpeciesGalleryPhoto(
     string FileName,
     string AbsolutePath,
     DateTimeOffset CapturedAtUtc);
+
+/// <summary>Порядок сортировки фото в галерее.</summary>
+public enum SpeciesPhotoSort
+{
+    Newest,
+    Oldest,
+    Name,
+    NameDescending
+}
+
+/// <summary>Одна страница галереи и общее число фото после фильтра.</summary>
+public sealed record SpeciesGalleryPage(
+    IReadOnlyList<SpeciesGalleryPhoto> Photos,
+    int TotalCount);
