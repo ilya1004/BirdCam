@@ -6,7 +6,7 @@ namespace BirdCam.UI.Imaging;
 internal static class ImageLoader
 {
     /// <summary>Загружает картинку без блокировки файла.</summary>
-    public static BitmapImage? Load(string? path)
+    public static BitmapImage? Load(string? path, int decodePixelWidth = 0)
     {
         if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
         {
@@ -18,6 +18,11 @@ internal static class ImageLoader
             var image = new BitmapImage();
             image.BeginInit();
             image.CacheOption = BitmapCacheOption.OnLoad;
+            if (decodePixelWidth > 0)
+            {
+                image.DecodePixelWidth = decodePixelWidth;
+            }
+
             image.UriSource = new Uri(path!, UriKind.Absolute);
             image.EndInit();
             image.Freeze();

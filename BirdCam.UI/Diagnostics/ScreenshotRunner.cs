@@ -26,6 +26,10 @@ internal static class ScreenshotRunner
                     view = new GalleryView();
                     viewModel = services.GetRequiredService<GalleryViewModel>();
                     break;
+                case "birdgallery":
+                    view = new BirdGalleryView();
+                    viewModel = services.GetRequiredService<BirdGalleryViewModel>();
+                    break;
                 case "dataset":
                     view = new DatasetView();
                     viewModel = services.GetRequiredService<DatasetViewModel>();
@@ -67,6 +71,10 @@ internal static class ScreenshotRunner
             else if (viewModel is SpeciesCatalogViewModel catalog)
             {
                 await catalog.EnsureLoadedAsync();
+            }
+            else if (viewModel is BirdGalleryViewModel birdGallery)
+            {
+                await birdGallery.EnsureLoadedAsync();
             }
             else if (viewModel is ClassifierViewModel classifier)
             {

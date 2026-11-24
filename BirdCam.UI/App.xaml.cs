@@ -47,6 +47,7 @@ public partial class App : System.Windows.Application
         builder.Services.AddSingleton<IDialogService, DialogService>();
         builder.Services.AddSingleton<LiveViewModel>();
         builder.Services.AddSingleton<GalleryViewModel>();
+        builder.Services.AddSingleton<BirdGalleryViewModel>();
         builder.Services.AddSingleton<DatasetViewModel>();
         builder.Services.AddSingleton<TrainingViewModel>();
         builder.Services.AddSingleton<SpeciesViewModel>();

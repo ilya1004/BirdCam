@@ -47,6 +47,7 @@ public static class DependencyInjection
         services.AddSingleton<ISpeciesTrainingRunner, SpeciesTrainingRunner>();
         services.AddSingleton<ISpeciesCatalog, SpeciesCatalogService>();
         services.AddSingleton<IWikipediaSpeciesLookup, WikipediaSpeciesClient>();
+        services.AddSingleton<ISpeciesGalleryService, SpeciesGalleryService>();
 
         return services;
     }

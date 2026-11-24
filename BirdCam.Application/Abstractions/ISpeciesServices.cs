@@ -69,6 +69,16 @@ public interface IWikipediaSpeciesLookup
     Task<WikipediaSpeciesInfo> LookupAsync(string wikipediaUrl, CancellationToken cancellationToken = default);
 }
 
+/// <summary>Галерея вручную размеченных кропов по видам.</summary>
+public interface ISpeciesGalleryService
+{
+    Task<IReadOnlyList<SpeciesGallerySpecies>> GetSpeciesAsync(CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<SpeciesGalleryPhoto>> GetPhotosAsync(
+        string folderName,
+        CancellationToken cancellationToken = default);
+}
+
 /// <summary>Python-обучение EfficientNet-B2 и экспорт в ONNX.</summary>
 public interface ISpeciesTrainingRunner
 {

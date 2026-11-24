@@ -73,12 +73,14 @@ dotnet run --project BirdCam.UI
 - `BirdCam.Infrastructure/Species/SpeciesTrainingRunner.cs` — Python-обучение классификатора;
 - `BirdCam.Infrastructure/Species/SpeciesTrainingScript.cs` — встроенный `species/train.py`;
 - `BirdCam.Infrastructure/Species/SpeciesCatalogService.cs` — справочник в species.json;
+- `BirdCam.Infrastructure/Species/SpeciesGalleryService.cs` — галерея вручную размеченных кропов;
 - `BirdCam.Infrastructure/Wikipedia/WikipediaSpeciesClient.cs` — импорт вида из Википедии;
 - `BirdCam.Application/Services/SpeciesTrainingService.cs` — сценарий видов;
 - `BirdCam.UI/ViewModels/TrainingViewModel.cs` — вкладка «Обучение YOLO»;
 - `BirdCam.UI/ViewModels/SpeciesCatalogViewModel.cs` — вкладка «Справочник»;
 - `BirdCam.UI/ViewModels/SpeciesViewModel.cs` — вкладка «Разметка»;
 - `BirdCam.UI/ViewModels/ClassifierViewModel.cs` — вкладка «Классификатор»;
+- `BirdCam.UI/ViewModels/BirdGalleryViewModel.cs` — вкладка «Галерея птиц»;
 - `BirdCam.UI/ViewModels/SettingsViewModel.cs` — сохранение настроек;
 - `BirdCam.UI/Views/*.xaml` — страницы;
 - `docs/training.md` — гайд по обучению детектора (локально, вручную, Colab);
@@ -155,6 +157,11 @@ dotnet run --project BirdCam.UI
     `BirdWatcher.DetectionsUpdated` на каждой детекции (включая пустой список).
     Сохранение кадра/Telegram — в фоне, чтобы сеть не блокировала детекцию.
     `_saveInProgress` не даёт запускать параллельные сохранения.
+23. Галерея птиц (`ISpeciesGalleryService`/`SpeciesGalleryService`) показывает
+    **только** `species/crops/<folder>` — вручную размеченные кропы. Не включать
+    `species/unlabeled` или автоматические кропы. Копирование: `Clipboard.SetImage`
+    для вставки изображения и `Clipboard.SetFileDropList` для вложения-файла;
+    обе операции в UI-потоке, с обработкой ошибок буфера обмена.
 
 ## 5. Соглашения кода
 
@@ -212,7 +219,7 @@ BirdCam.UI.exe --species-check --install C:\path\species.onnx
    `--species-check --catalog-smoke "https://ru.wikipedia.org/wiki/…"`,
    `--species-check --species-train-smoke --epochs 3`, затем
    `--species-check --detect-classify C:\temp\frame.jpg`; для UI — `--ui-smoke`
-   и `--screenshot catalog|species|classifier`.
+   и `--screenshot catalog|species|classifier|birdgallery`.
 7. Если менялось поведение — обновить `README.md`; для обучения детектора —
    `docs/training.md`, для видов — `docs/species.md`.
 8. Не коммитить `models/`, `.tools/`, `bin/`, `obj/`, `settings.json`, `*.db`.
@@ -291,6 +298,10 @@ BirdCam.UI.exe --species-check --install C:\path\species.onnx
   чужой, запустить `--smoke` и убедиться, что конфиг вернулся к реальному IP.
 - **Секреты go2rtc.** `/api/config` и `go2rtc.yaml` содержат Xiaomi-токен;
   читать можно, логировать нельзя. В логи и сообщения — только старый/новый IP.
+- **Буфер обмена.** `Clipboard.SetImage` и `SetFileDropList` должны вызываться
+  в UI-потоке и в `try/catch`: буфер может быть занят другим приложением
+  (`ExternalException`/`COMException`). Не блокировать галерею на 500+ фото:
+  миниатюры декодировать с `DecodePixelWidth`, а список — виртуализировать.
 
 ## 9. Git
 

@@ -21,6 +21,9 @@
             <DataTemplate DataType="{x:Type vm:GalleryViewModel}">
                 <views:GalleryView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type vm:BirdGalleryViewModel}">
+                <views:BirdGalleryView />
+            </DataTemplate>
             <DataTemplate DataType="{x:Type vm:DatasetViewModel}">
                 <views:DatasetView />
             </DataTemplate>

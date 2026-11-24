@@ -8,6 +8,7 @@ namespace BirdCam.UI.ViewModels;
 public sealed partial class MainViewModel : ObservableObject
 {
     private readonly GalleryViewModel _gallery;
+    private readonly BirdGalleryViewModel _birdGallery;
     private readonly DatasetViewModel _dataset;
     private readonly TrainingViewModel _training;
     private readonly SpeciesViewModel _species;
@@ -17,6 +18,7 @@ public sealed partial class MainViewModel : ObservableObject
     public MainViewModel(
         LiveViewModel live,
         GalleryViewModel gallery,
+        BirdGalleryViewModel birdGallery,
         DatasetViewModel dataset,
         TrainingViewModel training,
         SpeciesViewModel species,
@@ -27,6 +29,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Live = live;
         _gallery = gallery;
+        _birdGallery = birdGallery;
         _dataset = dataset;
         _training = training;
         _species = species;
@@ -39,6 +42,7 @@ public sealed partial class MainViewModel : ObservableObject
         [
             new NavigationItem("📹", "Прямой эфир", "live"),
             new NavigationItem("🖼️", "Галерея", "gallery"),
+            new NavigationItem("🐦", "Галерея птиц", "birdgallery"),
             new NavigationItem("📊", "Датасет", "dataset"),
             new NavigationItem("📚", "Справочник", "catalog"),
             new NavigationItem("🏷️", "Разметка", "species"),
@@ -61,6 +65,8 @@ public sealed partial class MainViewModel : ObservableObject
     public LiveViewModel Live { get; }
 
     public GalleryViewModel Gallery => _gallery;
+
+    public BirdGalleryViewModel BirdGallery => _birdGallery;
 
     public DatasetViewModel Dataset => _dataset;
 
@@ -102,6 +108,7 @@ public sealed partial class MainViewModel : ObservableObject
         CurrentPage = value?.Key switch
         {
             "gallery" => _gallery,
+            "birdgallery" => _birdGallery,
             "dataset" => _dataset,
             "catalog" => _catalog,
             "species" => _species,
@@ -115,6 +122,9 @@ public sealed partial class MainViewModel : ObservableObject
         {
             case "gallery":
                 _ = _gallery.RefreshAsync();
+                break;
+            case "birdgallery":
+                _ = _birdGallery.RefreshAsync();
                 break;
             case "dataset":
                 _ = _dataset.RefreshAsync();

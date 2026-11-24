@@ -25,6 +25,7 @@ internal static class UiSmokeRunner
             {
                 (new LiveView(), services.GetRequiredService<LiveViewModel>()),
                 (new GalleryView(), services.GetRequiredService<GalleryViewModel>()),
+                (new BirdGalleryView(), services.GetRequiredService<BirdGalleryViewModel>()),
                 (new DatasetView(), services.GetRequiredService<DatasetViewModel>()),
                 (new SpeciesCatalogView(), services.GetRequiredService<SpeciesCatalogViewModel>()),
                 (new SpeciesView(), services.GetRequiredService<SpeciesViewModel>()),
