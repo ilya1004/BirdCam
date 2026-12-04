@@ -236,6 +236,37 @@ public sealed record SpeciesModelVersion(
 
     [JsonIgnore]
     public string ImagesText => $"train {TrainImages} · val {ValImages}";
+
+    [JsonIgnore]
+    public string MetricsText
+    {
+        get
+        {
+            var accuracy = Metric("val_accuracy") ?? Metric("accuracy");
+            var macroF1 = Metric("macro_f1");
+            var loss = Metric("val_loss");
+            var parts = new List<string>();
+            if (accuracy is not null)
+            {
+                parts.Add($"accuracy {accuracy.Value:P1}");
+            }
+
+            if (macroF1 is not null)
+            {
+                parts.Add($"macro-F1 {macroF1.Value:P1}");
+            }
+
+            if (loss is not null)
+            {
+                parts.Add($"val loss {loss.Value:0.000}");
+            }
+
+            return parts.Count == 0 ? "метрик нет" : string.Join(" · ", parts);
+        }
+    }
+
+    private double? Metric(string name)
+        => Metrics.TryGetValue(name, out var value) ? value : null;
 }
 
 /// <summary>Данные, которые пишутся в историю после успешного обучения.</summary>

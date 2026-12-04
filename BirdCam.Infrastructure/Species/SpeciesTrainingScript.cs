@@ -352,7 +352,7 @@ def main():
             dummy,
             str(onnx_path),
             export_params=True,
-            opset_version=17,
+            opset_version=18,
             do_constant_folding=True,
             input_names=["images"],
             output_names=["logits"],

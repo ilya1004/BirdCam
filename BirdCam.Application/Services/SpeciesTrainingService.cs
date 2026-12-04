@@ -91,6 +91,12 @@ public sealed class SpeciesTrainingService : ISpeciesTrainingService
             return result;
         }
 
+        var bestMetrics = TrainingMetricsReader.TryReadBest(result.RunDirectory);
+        if (bestMetrics is not null)
+        {
+            result = result with { Metrics = bestMetrics };
+        }
+
         try
         {
             var excluded = (options.ExcludedFolders ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);

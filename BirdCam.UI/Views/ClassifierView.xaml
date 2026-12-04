@@ -205,6 +205,11 @@
                                                        FontSize="10.5"
                                                        TextWrapping="Wrap"
                                                        Margin="0,2,0,0" />
+                                            <TextBlock Text="{Binding MetricsText}"
+                                                       Foreground="{StaticResource AccentBrush}"
+                                                       FontSize="11"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,3,0,0" />
                                             <TextBlock Text="{Binding ImagesText}"
                                                        Style="{StaticResource Muted}"
                                                        FontSize="10.5"

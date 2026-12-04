@@ -89,6 +89,55 @@ public sealed class SpeciesModelHistoryServiceTests : IDisposable
         Assert.Contains("ONNX", version.Note ?? string.Empty);
     }
 
+    [Fact]
+    public async Task History_ReplacesFinalEpochMetricsWithBestCheckpoint()
+    {
+        var run = Path.Combine(_layout.SpeciesRuns, "species-best-metrics");
+        Directory.CreateDirectory(run);
+        var onnx = Path.Combine(run, "best.onnx");
+        await File.WriteAllBytesAsync(onnx, [0xFF]);
+        await File.WriteAllTextAsync(
+            Path.Combine(run, "metrics.json"),
+            """
+            {
+              "accuracy": 0.4,
+              "macro_f1": 0.3,
+              "best_epoch": 1,
+              "history": [
+                { "epoch": 1, "train_loss": 7.0, "val_loss": 8.0, "val_accuracy": 0.4, "macro_f1": 0.3 },
+                { "epoch": 2, "train_loss": 2.8, "val_loss": 4.2, "val_accuracy": 0.1, "macro_f1": 0.12 }
+              ]
+            }
+            """);
+
+        await _history.RecordTrainingAsync(new SpeciesTrainingRecord(
+            RunName: "species-best-metrics",
+            ModelFileName: "best.onnx",
+            OnnxPath: onnx,
+            RunDirectory: run,
+            TrainedAtUtc: DateTimeOffset.UtcNow,
+            Classes: [new SpeciesModelClassUsage("great_tit", "Синица", "Great tit", 10)],
+            ExcludedFolders: [],
+            TrainImages: 8,
+            ValImages: 2,
+            Epochs: 2,
+            Batch: 4,
+            ImageSize: 260,
+            ValidationPercent: 20,
+            Device: "cpu",
+            Metrics: new Dictionary<string, double>
+            {
+                ["val_accuracy"] = 0.1,
+                ["val_loss"] = 4.2,
+                ["macro_f1"] = 0.12
+            }));
+
+        var version = Assert.Single(await _history.GetAllAsync());
+        Assert.Equal(0.4, version.Metrics["val_accuracy"], 3);
+        Assert.Equal(8.0, version.Metrics["val_loss"], 3);
+        Assert.Equal(0.3, version.Metrics["macro_f1"], 3);
+    }
+
     public void Dispose()
     {
         try

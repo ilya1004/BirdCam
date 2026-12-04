@@ -134,6 +134,8 @@ dotnet run --project BirdCam.UI
 16. ONNX классификатора должен быть **одним файлом**: после `torch.onnx.export`
     `train.py` делает `onnx.save_model(..., save_as_external_data=False)` и удаляет
     `best.onnx.data`. Имена классов пишутся в metadata `names` и `labels.json`.
+    Экспортировать с `opset_version=18`: 17 ниже доступного и даёт
+    fallback/traceback в логе.
 17. Детектор для сбора видов должен быть видонезависимым (COCO `yolo26m`, класс `14`
     или bird-детектор). Одноклассовая модель «синица» не увидит другие виды;
     не обещать multi-class сбор с ней.
@@ -171,7 +173,9 @@ dotnet run --project BirdCam.UI
     меньше 2 включённых видов. Успешное обучение обязано писать
     `species/models/history.json` и `species/runs/<run>/training.json` через
     `ISpeciesModelHistory`: дата, виды и их количество, исключения, train/val,
-    параметры, метрики. Установка модели отмечает версию как установленную.
+    параметры, метрики **лучшего чекпоинта** (`TrainingMetricsReader` читает
+    `metrics.json` и `best_epoch`; не брать метрики последней эпохи).
+    Установка модели отмечает версию как установленную.
 
 ## 5. Соглашения кода
 

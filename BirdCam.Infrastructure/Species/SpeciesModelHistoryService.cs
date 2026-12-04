@@ -2,6 +2,7 @@ using System.Text.Json;
 using BirdCam.Application.Abstractions;
 using BirdCam.Application.Species;
 using BirdCam.Application.Storage;
+using BirdCam.Application.Training;
 using Microsoft.Extensions.Logging;
 
 namespace BirdCam.Infrastructure.Species;
@@ -35,7 +36,10 @@ public sealed class SpeciesModelHistoryService : ISpeciesModelHistory
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            return await LoadAsync(cancellationToken).ConfigureAwait(false);
+            var versions = await LoadAsync(cancellationToken).ConfigureAwait(false);
+            return versions
+                .Select(WithBestMetrics)
+                .ToList();
         }
         finally
         {
@@ -53,6 +57,7 @@ public sealed class SpeciesModelHistoryService : ISpeciesModelHistory
         try
         {
             var versions = await LoadAsync(cancellationToken).ConfigureAwait(false);
+            versions = versions.Select(WithBestMetrics).ToList();
             var runName = string.IsNullOrWhiteSpace(record.RunName)
                 ? "species-" + DateTime.Now.ToString("yyyyMMdd-HHmmss")
                 : record.RunName.Trim();
@@ -102,6 +107,7 @@ public sealed class SpeciesModelHistoryService : ISpeciesModelHistory
         try
         {
             var versions = await LoadAsync(cancellationToken).ConfigureAwait(false);
+            versions = versions.Select(WithBestMetrics).ToList();
             var match = versions.FirstOrDefault(item =>
                 (!string.IsNullOrWhiteSpace(item.OnnxPath) &&
                  string.Equals(
@@ -155,6 +161,22 @@ public sealed class SpeciesModelHistoryService : ISpeciesModelHistory
         {
             _gate.Release();
         }
+    }
+
+    private static SpeciesModelVersion WithBestMetrics(SpeciesModelVersion version)
+    {
+        if (string.IsNullOrWhiteSpace(version.OnnxPath))
+        {
+            return version;
+        }
+
+        var best = TrainingMetricsReader.TryReadBest(Path.GetDirectoryName(version.OnnxPath));
+        return best is null
+            ? version
+            : version with
+            {
+                Metrics = new Dictionary<string, double>(best, StringComparer.OrdinalIgnoreCase)
+            };
     }
 
     private async Task<List<SpeciesModelVersion>> LoadAsync(CancellationToken cancellationToken)

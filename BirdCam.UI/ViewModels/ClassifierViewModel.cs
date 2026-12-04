@@ -263,6 +263,7 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
                 _lastOnnxPath = result.BestOnnxPath;
                 HasResult = !string.IsNullOrWhiteSpace(_lastOnnxPath);
                 ResultText = BuildResultText(result);
+                MetricsText = FormatMetrics(result.Metrics);
                 StatusText = result.BestOnnxPath is null
                     ? "Обучение завершено, ONNX не получен."
                     : "Готово. Можно установить классификатор.";
@@ -661,8 +662,13 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
     private static double? Find(IReadOnlyDictionary<string, double> metrics, string key)
         => metrics.TryGetValue(key, out var value) ? value : null;
 
-    private static string FormatMetrics(IReadOnlyDictionary<string, double> metrics)
+    private static string FormatMetrics(IReadOnlyDictionary<string, double>? metrics)
     {
+        if (metrics is null)
+        {
+            return "—";
+        }
+
         var accuracy = Find(metrics, "val_accuracy") ?? Find(metrics, "accuracy");
         var macroF1 = Find(metrics, "macro_f1");
         var loss = Find(metrics, "val_loss");
