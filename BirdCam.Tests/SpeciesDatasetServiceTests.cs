@@ -85,6 +85,39 @@ public sealed class SpeciesDatasetServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task PrepareSplit_ExcludesSelectedClasses()
+    {
+        for (var index = 0; index < 9; index++)
+        {
+            var name = $"20260101_12000{index}_000_test{index}_crop.jpg";
+            File.WriteAllBytes(Path.Combine(_layout.DatasetCrops, name), [0xFF, 0xD8, 0xFF, 0xD9]);
+        }
+
+        await _service.ImportCropsAsync();
+        await _service.AddClassAsync("great_tit");
+        await _service.AddClassAsync("sparrow");
+        await _service.AddClassAsync("blue_tit");
+        var crops = await _service.GetUnlabeledAsync(9);
+        for (var index = 0; index < 9; index++)
+        {
+            var species = index switch
+            {
+                < 3 => "great_tit",
+                < 6 => "sparrow",
+                _ => "blue_tit"
+            };
+            await _service.AssignAsync(crops[index].FileName, species);
+        }
+
+        var split = await _service.PrepareSplitAsync(20, ["sparrow"]);
+
+        Assert.Equal(2, split.Classes.Count);
+        Assert.DoesNotContain(split.Classes, item => item.Name == "sparrow");
+        Assert.False(Directory.Exists(Path.Combine(_layout.SpeciesDataset, "train", "sparrow")));
+        Assert.False(Directory.Exists(Path.Combine(_layout.SpeciesDataset, "val", "sparrow")));
+    }
+
+    [Fact]
     public async Task ResetAssignments_ReturnsCropsToUnlabeled()
     {
         for (var index = 0; index < 4; index++)

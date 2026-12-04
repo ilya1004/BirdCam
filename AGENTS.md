@@ -74,6 +74,7 @@ dotnet run --project BirdCam.UI
 - `BirdCam.Infrastructure/Species/SpeciesTrainingScript.cs` — встроенный `species/train.py`;
 - `BirdCam.Infrastructure/Species/SpeciesCatalogService.cs` — справочник в species.json;
 - `BirdCam.Infrastructure/Species/SpeciesGalleryService.cs` — галерея вручную размеченных кропов;
+- `BirdCam.Infrastructure/Species/SpeciesModelHistoryService.cs` — история версий классификатора;
 - `BirdCam.Infrastructure/Wikipedia/WikipediaSpeciesClient.cs` — импорт вида из Википедии;
 - `BirdCam.Application/Services/SpeciesTrainingService.cs` — сценарий видов;
 - `BirdCam.UI/ViewModels/TrainingViewModel.cs` — вкладка «Обучение YOLO»;
@@ -164,6 +165,13 @@ dotnet run --project BirdCam.UI
     обе операции в UI-потоке, с обработкой ошибок буфера обмена.
     Пагинация — страницы 20/50/100, сортировка/фильтр применяются до `Skip/Take`;
     миниатюры декодировать с сохранением пропорций (`Uniform`, DecodePixelWidth).
+24. Исключённые из обучения виды хранятся в `SpeciesSettings.ExcludedFolders`
+    (английские папки). `PrepareSplitAsync` обязан фильтровать их до проверки
+    минимума классов; UI «Классификатор» показывает чекбоксы и не даёт обучать
+    меньше 2 включённых видов. Успешное обучение обязано писать
+    `species/models/history.json` и `species/runs/<run>/training.json` через
+    `ISpeciesModelHistory`: дата, виды и их количество, исключения, train/val,
+    параметры, метрики. Установка модели отмечает версию как установленную.
 
 ## 5. Соглашения кода
 

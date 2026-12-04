@@ -133,8 +133,9 @@ public sealed partial class SpeciesDatasetService : ISpeciesDatasetService
 
     public Task<SpeciesSplitResult> PrepareSplitAsync(
         double validationPercent,
+        IReadOnlyCollection<string>? excludedFolders = null,
         CancellationToken cancellationToken = default)
-        => Task.Run(() => PrepareSplitCore(validationPercent, cancellationToken), cancellationToken);
+        => Task.Run(() => PrepareSplitCore(validationPercent, excludedFolders, cancellationToken), cancellationToken);
 
     private int ImportCore(CancellationToken cancellationToken)
     {
@@ -291,14 +292,20 @@ public sealed partial class SpeciesDatasetService : ISpeciesDatasetService
         return candidate;
     }
 
-    private SpeciesSplitResult PrepareSplitCore(double validationPercent, CancellationToken cancellationToken)
+    private SpeciesSplitResult PrepareSplitCore(
+        double validationPercent,
+        IReadOnlyCollection<string>? excludedFolders,
+        CancellationToken cancellationToken)
     {
         var audit = AuditCore(cancellationToken);
-        var usableClasses = audit.Classes.Where(item => item.Count > 0).ToList();
+        var excluded = new HashSet<string>(excludedFolders ?? [], StringComparer.OrdinalIgnoreCase);
+        var usableClasses = audit.Classes
+            .Where(item => item.Count > 0 && !excluded.Contains(item.Name))
+            .ToList();
         if (usableClasses.Count < 2)
         {
             throw new InvalidOperationException(
-                "Для обучения нужно минимум 2 вида. Разметьте кропы как минимум по двум папкам.");
+                "Для обучения нужно минимум 2 вида. Проверьте, что не все виды исключены.");
         }
 
         var trainDirectory = Path.Combine(_layout.SpeciesDataset, "train");

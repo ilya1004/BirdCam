@@ -103,6 +103,9 @@ public sealed class SpeciesSettings
     /// <summary>Собирать неразмеченные кропы для будущего обучения.</summary>
     public bool CollectCrops { get; set; } = true;
 
+    /// <summary>Английские папки видов, исключённые из обучения классификатора.</summary>
+    public List<string> ExcludedFolders { get; set; } = [];
+
     public string UnknownLabel { get; set; } = "вид не определён";
 }
 

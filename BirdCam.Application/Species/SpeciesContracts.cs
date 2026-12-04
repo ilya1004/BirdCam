@@ -170,10 +170,88 @@ public sealed record SpeciesTrainingOptions(
     string Device,
     int Workers,
     double ValidationPercent,
-    double LearningRate = 0.0003);
+    double LearningRate = 0.0003,
+    IReadOnlyList<string>? ExcludedFolders = null);
 
 /// <summary>Установленный классификатор вида.</summary>
 public sealed record SpeciesModelInstallResult(
     string ModelFileName,
     string ModelPath,
     IReadOnlyList<string> Classes);
+
+/// <summary>Вид и число его кропов на момент обучения.</summary>
+public sealed record SpeciesModelClassUsage(
+    string FolderName,
+    string RussianName,
+    string EnglishName,
+    int Count)
+{
+    [JsonIgnore]
+    public string Display => string.IsNullOrWhiteSpace(RussianName)
+        ? $"{FolderName}: {Count}"
+        : $"{RussianName}: {Count}";
+}
+
+/// <summary>Запись о конкретной обученной/установленной версии модели.</summary>
+public sealed record SpeciesModelVersion(
+    string Id,
+    DateTimeOffset TrainedAtUtc,
+    DateTimeOffset? InstalledAtUtc,
+    string RunName,
+    string ModelFileName,
+    string? OnnxPath,
+    List<SpeciesModelClassUsage> Classes,
+    List<string> ExcludedFolders,
+    int TrainImages,
+    int ValImages,
+    int Epochs,
+    int Batch,
+    int ImageSize,
+    double ValidationPercent,
+    string Device,
+    Dictionary<string, double> Metrics,
+    string? Note = null)
+{
+    [JsonIgnore]
+    public string TrainedAtText => TrainedAtUtc.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+
+    [JsonIgnore]
+    public string InstalledText => InstalledAtUtc is null
+        ? "не установлена"
+        : "установлена " + InstalledAtUtc.Value.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+
+    [JsonIgnore]
+    public string ClassesText => Classes.Count == 0
+        ? "виды не указаны"
+        : string.Join(" · ", Classes.Select(item => item.Display));
+
+    [JsonIgnore]
+    public string ExcludedText => ExcludedFolders.Count == 0
+        ? "исключённых видов нет"
+        : "исключены: " + string.Join(", ", ExcludedFolders);
+
+    [JsonIgnore]
+    public string ParametersText =>
+        $"{Epochs} эпох · batch {Batch} · {ImageSize}px · val {ValidationPercent:0}% · device {Device}";
+
+    [JsonIgnore]
+    public string ImagesText => $"train {TrainImages} · val {ValImages}";
+}
+
+/// <summary>Данные, которые пишутся в историю после успешного обучения.</summary>
+public sealed record SpeciesTrainingRecord(
+    string RunName,
+    string ModelFileName,
+    string? OnnxPath,
+    string? RunDirectory,
+    DateTimeOffset TrainedAtUtc,
+    List<SpeciesModelClassUsage> Classes,
+    List<string> ExcludedFolders,
+    int TrainImages,
+    int ValImages,
+    int Epochs,
+    int Batch,
+    int ImageSize,
+    double ValidationPercent,
+    string Device,
+    Dictionary<string, double> Metrics);

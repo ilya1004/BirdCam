@@ -236,6 +236,7 @@ public sealed partial class SettingsViewModel : ObservableObject
                     ConfidenceThreshold = Math.Clamp(SpeciesThreshold, 0.05, 0.99),
                     UseGpu = SpeciesUseGpu,
                     CollectCrops = previous.Species?.CollectCrops ?? true,
+                    ExcludedFolders = previous.Species?.ExcludedFolders?.ToList() ?? [],
                     UnknownLabel = previous.Species?.UnknownLabel ?? "вид не определён"
                 },
                 Detection = new DetectionSettings

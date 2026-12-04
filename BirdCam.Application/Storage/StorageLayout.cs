@@ -63,6 +63,10 @@ public sealed class StorageLayout
 
     public string SpeciesLogs => Path.Combine(Species, "logs");
 
+    public string SpeciesModels => Path.Combine(Species, "models");
+
+    public string SpeciesModelHistoryFile => Path.Combine(SpeciesModels, "history.json");
+
     public string Logs => Path.Combine(Root, "logs");
 
     public string Database => Path.Combine(Root, "birdcam.db");
@@ -88,6 +92,7 @@ public sealed class StorageLayout
         Directory.CreateDirectory(SpeciesDataset);
         Directory.CreateDirectory(SpeciesRuns);
         Directory.CreateDirectory(SpeciesLogs);
+        Directory.CreateDirectory(SpeciesModels);
         Directory.CreateDirectory(Logs);
     }
 }

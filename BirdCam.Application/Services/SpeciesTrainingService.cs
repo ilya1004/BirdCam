@@ -17,6 +17,8 @@ public sealed class SpeciesTrainingService : ISpeciesTrainingService
     private readonly ISpeciesDatasetService _dataset;
     private readonly ISpeciesTrainingRunner _runner;
     private readonly ISpeciesClassifier _classifier;
+    private readonly ISpeciesCatalog _catalog;
+    private readonly ISpeciesModelHistory _history;
     private readonly ISettingsProvider _settings;
     private readonly StorageLayout _layout;
     private readonly ILogger<SpeciesTrainingService> _logger;
@@ -25,6 +27,8 @@ public sealed class SpeciesTrainingService : ISpeciesTrainingService
         ISpeciesDatasetService dataset,
         ISpeciesTrainingRunner runner,
         ISpeciesClassifier classifier,
+        ISpeciesCatalog catalog,
+        ISpeciesModelHistory history,
         ISettingsProvider settings,
         StorageLayout layout,
         ILogger<SpeciesTrainingService> logger)
@@ -32,6 +36,8 @@ public sealed class SpeciesTrainingService : ISpeciesTrainingService
         _dataset = dataset;
         _runner = runner;
         _classifier = classifier;
+        _catalog = catalog;
+        _history = history;
         _settings = settings;
         _layout = layout;
         _logger = logger;
@@ -64,17 +70,68 @@ public sealed class SpeciesTrainingService : ISpeciesTrainingService
 
     public Task<SpeciesSplitResult> PrepareSplitAsync(
         double validationPercent,
+        IReadOnlyCollection<string>? excludedFolders = null,
         CancellationToken cancellationToken = default)
-        => _dataset.PrepareSplitAsync(validationPercent, cancellationToken);
+        => _dataset.PrepareSplitAsync(validationPercent, excludedFolders, cancellationToken);
 
     public Task<TrainingEnvironment> DetectEnvironmentAsync(CancellationToken cancellationToken = default)
         => _runner.DetectEnvironmentAsync(cancellationToken);
 
-    public Task<TrainingResult> TrainAsync(
+    public async Task<TrainingResult> TrainAsync(
         SpeciesTrainingOptions options,
         IProgress<TrainingProgress>? progress = null,
         CancellationToken cancellationToken = default)
-        => _runner.TrainAsync(options, progress, cancellationToken);
+    {
+        var result = await _runner
+            .TrainAsync(options, progress, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (!result.Success)
+        {
+            return result;
+        }
+
+        try
+        {
+            var excluded = (options.ExcludedFolders ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var classes = await BuildClassUsageAsync(excluded, cancellationToken).ConfigureAwait(false);
+            var runName = string.IsNullOrWhiteSpace(result.RunDirectory)
+                ? "species-" + DateTime.Now.ToString("yyyyMMdd-HHmmss")
+                : Path.GetFileName(result.RunDirectory);
+            var record = new SpeciesTrainingRecord(
+                RunName: runName,
+                ModelFileName: result.BestOnnxPath is null
+                    ? string.Empty
+                    : Path.GetFileName(result.BestOnnxPath),
+                OnnxPath: result.BestOnnxPath,
+                RunDirectory: result.RunDirectory,
+                TrainedAtUtc: DateTimeOffset.UtcNow,
+                Classes: classes,
+                ExcludedFolders: [.. excluded],
+                TrainImages: CountImages(Path.Combine(_layout.SpeciesDataset, "train")),
+                ValImages: CountImages(Path.Combine(_layout.SpeciesDataset, "val")),
+                Epochs: options.Epochs,
+                Batch: options.Batch,
+                ImageSize: options.ImageSize,
+                ValidationPercent: options.ValidationPercent,
+                Device: options.Device,
+                Metrics: result.Metrics is null
+                    ? []
+                    : result.Metrics.ToDictionary(
+                        item => item.Key,
+                        item => item.Value,
+                        StringComparer.OrdinalIgnoreCase));
+
+            await _history.RecordTrainingAsync(record, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            // Успешное обучение не должно падать из-за ошибки документирования.
+            _logger.LogWarning(exception, "Не удалось записать версию классификатора в историю");
+        }
+
+        return result;
+    }
 
     public async Task<SpeciesModelInstallResult> InstallAsync(
         string onnxPath,
@@ -112,6 +169,25 @@ public sealed class SpeciesTrainingService : ISpeciesTrainingService
                 "Классификатор не загрузился: " + _classifier.Status);
         }
 
+        try
+        {
+            var usage = await BuildClassUsageAsync(new HashSet<string>(StringComparer.OrdinalIgnoreCase), cancellationToken)
+                .ConfigureAwait(false);
+            var allowed = classes.ToHashSet(StringComparer.OrdinalIgnoreCase);
+            if (allowed.Count > 0)
+            {
+                usage = usage.Where(item => allowed.Contains(item.FolderName)).ToList();
+            }
+
+            await _history
+                .RecordInstallAsync(Path.GetFileName(installed), onnxPath, usage, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogWarning(exception, "Не удалось отметить установленную версию классификатора");
+        }
+
         _logger.LogInformation(
             "Классификатор вида установлен: {Path}, классов {Classes}, статус: {Status}",
             installed,
@@ -119,6 +195,47 @@ public sealed class SpeciesTrainingService : ISpeciesTrainingService
             _classifier.Status);
 
         return new SpeciesModelInstallResult(Path.GetFileName(installed), installed, classes);
+    }
+
+    public Task<IReadOnlyList<SpeciesModelVersion>> GetModelVersionsAsync(
+        CancellationToken cancellationToken = default)
+        => _history.GetAllAsync(cancellationToken);
+
+    private async Task<List<SpeciesModelClassUsage>> BuildClassUsageAsync(
+        HashSet<string> excludedFolders,
+        CancellationToken cancellationToken)
+    {
+        var audit = await _dataset.AuditAsync(cancellationToken).ConfigureAwait(false);
+        var catalog = await _catalog.GetAllAsync(cancellationToken).ConfigureAwait(false);
+        var byFolder = catalog.ToDictionary(item => item.FolderName, StringComparer.OrdinalIgnoreCase);
+
+        return audit.Classes
+            .Where(item => !excludedFolders.Contains(item.Name))
+            .Select(item =>
+            {
+                byFolder.TryGetValue(item.Name, out var info);
+                return new SpeciesModelClassUsage(
+                    item.Name,
+                    info?.RussianName ?? item.Name,
+                    info?.EnglishName ?? string.Empty,
+                    item.Count);
+            })
+            .ToList();
+    }
+
+    private static int CountImages(string directory)
+    {
+        if (!Directory.Exists(directory))
+        {
+            return 0;
+        }
+
+        return Directory
+            .EnumerateFiles(directory, "*", SearchOption.AllDirectories)
+            .Count(path =>
+                path.EndsWith(".jpg", StringComparison.OrdinalIgnoreCase) ||
+                path.EndsWith(".jpeg", StringComparison.OrdinalIgnoreCase) ||
+                path.EndsWith(".png", StringComparison.OrdinalIgnoreCase));
     }
 
     private static List<string> ReadClasses(string onnxPath)

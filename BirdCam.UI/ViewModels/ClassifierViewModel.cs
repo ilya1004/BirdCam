@@ -26,12 +26,13 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
     private readonly ILogger<ClassifierViewModel> _logger;
     private readonly Queue<string> _logLines = new();
     private readonly Task _initialRefresh;
+    private readonly SemaphoreSlim _exclusionSaveGate = new(1, 1);
 
     private CancellationTokenSource? _cts;
-    private SpeciesDatasetAudit? _audit;
     private string? _lastOnnxPath;
     private DateTime? _startedAt;
     private bool _refreshing;
+    private bool _loadingClasses;
 
     public ClassifierViewModel(
         ISpeciesTrainingService training,
@@ -50,7 +51,9 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
         _initialRefresh = RefreshAsync();
     }
 
-    public ObservableCollection<SpeciesClassRow> Classes { get; } = [];
+    public ObservableCollection<ClassifierClassItem> Classes { get; } = [];
+
+    public ObservableCollection<SpeciesModelVersion> ModelVersions { get; } = [];
 
     public Task EnsureLoadedAsync() => _initialRefresh;
 
@@ -82,6 +85,12 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
 
     [ObservableProperty]
     private string _activeModelText = "Классификатор вида не установлен";
+
+    [ObservableProperty]
+    private string _historySummary = "История версий пуста";
+
+    [ObservableProperty]
+    private string _historyOpenHint = "species\\models\\history.json";
 
     [ObservableProperty]
     private int _epochs = 40;
@@ -135,11 +144,12 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
         {
             await ReloadAuditAsync();
             await CheckEnvironmentAsync(appendLog: false);
+            await RefreshModelHistoryAsync();
             UpdateActiveModelText();
             UpdateSplitSummary();
-            StatusText = _audit is { CanTrain: true }
+            StatusText = IncludedClasses.Count >= 2 && IncludedClasses.All(item => item.Count >= 10)
                 ? "Можно обучать классификатор."
-                : "Нужно минимум 2 вида и по 10 кропов на вид.";
+                : "Нужно минимум 2 включённых вида и по 10 кропов на вид.";
         }
         catch (Exception exception)
         {
@@ -170,7 +180,9 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
         IsBusy = true;
         try
         {
-            var split = await _training.PrepareSplitAsync(Math.Clamp(ValidationPercent, 10, 40));
+            var split = await _training.PrepareSplitAsync(
+                Math.Clamp(ValidationPercent, 10, 40),
+                ExcludedFolders);
             SplitText = split.Message;
             AppendLog("Сплит: " + split.Message);
             StatusText = "train/val готовы.";
@@ -200,11 +212,11 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
         try
         {
             await ReloadAuditAsync();
-            if (_audit is not { CanTrain: true })
+            if (IncludedClasses.Count < 2 || IncludedClasses.Any(item => item.Count < 10))
             {
                 throw new InvalidOperationException(
-                    "Нужно минимум 2 вида и по 10 кропов в каждом. Сейчас: " +
-                    string.Join(", ", Classes.Select(item => item.Display)));
+                    "Нужно минимум 2 включённых вида и по 10 кропов в каждом. Сейчас: " +
+                    string.Join(", ", IncludedClasses.Select(item => item.Display)));
             }
 
             var environment = await _training.DetectEnvironmentAsync();
@@ -214,7 +226,10 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
                 throw new InvalidOperationException(environment.Message);
             }
 
-            var split = await _training.PrepareSplitAsync(Math.Clamp(ValidationPercent, 10, 40));
+            var excludedFolders = ExcludedFolders;
+            var split = await _training.PrepareSplitAsync(
+                Math.Clamp(ValidationPercent, 10, 40),
+                excludedFolders);
             SplitText = split.Message;
 
             _startedAt = DateTime.Now;
@@ -237,7 +252,8 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
                 ImageSize,
                 string.IsNullOrWhiteSpace(Device) ? "cpu" : Device.Trim(),
                 Math.Clamp(_settings.Current.Training?.Workers ?? 2, 0, 16),
-                Math.Clamp(ValidationPercent, 10, 40));
+                Math.Clamp(ValidationPercent, 10, 40),
+                ExcludedFolders: excludedFolders);
 
             var progress = new Progress<TrainingProgress>(OnTrainingProgress);
             var result = await _training.TrainAsync(options, progress, _cts.Token);
@@ -253,6 +269,7 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
                 _status.Set(result.BestOnnxPath is null
                     ? "Классификатор обучен без ONNX"
                     : "Классификатор обучен: " + Path.GetFileName(result.BestOnnxPath));
+                await RefreshModelHistoryAsync();
             }
             else if (result.Canceled)
             {
@@ -329,10 +346,48 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
         _dialogs.OpenFolder(Directory.Exists(path) ? path : _training.SpeciesDirectory);
     }
 
+    [RelayCommand]
+    private void OpenModelHistory()
+    {
+        var path = Path.Combine(_training.SpeciesDirectory, "models", "history.json");
+        if (File.Exists(path))
+        {
+            _dialogs.OpenFile(path);
+            return;
+        }
+
+        var directory = Path.GetDirectoryName(path)!;
+        _dialogs.OpenFolder(Directory.Exists(directory) ? directory : _training.SpeciesDirectory);
+    }
+
+    private async Task RefreshModelHistoryAsync()
+    {
+        try
+        {
+            var versions = await _training.GetModelVersionsAsync();
+            ModelVersions.Clear();
+            foreach (var version in versions.Take(20))
+            {
+                ModelVersions.Add(version);
+            }
+
+            HistorySummary = versions.Count == 0
+                ? "Пока нет обученных версий."
+                : $"Версий: {versions.Count} · последняя: {versions[0].TrainedAtText}";
+            HistoryOpenHint = Path.Combine(_training.SpeciesDirectory, "models", "history.json");
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Не удалось загрузить историю версий классификатора");
+            HistorySummary = "История версий недоступна.";
+        }
+    }
+
     public void Dispose()
     {
         _cts?.Cancel();
         _cts?.Dispose();
+        _exclusionSaveGate.Dispose();
     }
 
     private async Task InstallFromPathAsync(string path)
@@ -353,6 +408,7 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
             var display = await MapClassesAsync(result.Classes);
             ResultText = $"Установлено: {result.ModelFileName}\nКлассы: {string.Join(", ", display)}";
             UpdateActiveModelText();
+            await RefreshModelHistoryAsync();
             StatusText = "Классификатор вида установлен.";
             _status.Set("Классификатор вида установлен: " + result.ModelFileName);
             _dialogs.Info(
@@ -374,23 +430,102 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
     {
         var species = await _catalog.GetAllAsync();
         var audit = await _training.AuditAsync();
-        _audit = audit;
         UnlabeledCount = audit.Unlabeled;
         LabeledCount = audit.Labeled;
         SkippedCount = audit.Skipped;
 
-        Classes.Clear();
-        foreach (var item in audit.Classes)
+        var excluded = new HashSet<string>(
+            Classes.Count > 0
+                ? ExcludedFolders
+                : _settings.Current.Species?.ExcludedFolders ?? [],
+            StringComparer.OrdinalIgnoreCase);
+
+        _loadingClasses = true;
+        try
         {
-            var display = DisplayName(item.Name, species);
-            Classes.Add(new SpeciesClassRow(item.Name, $"{display}: {item.Count}", item.Count));
+            Classes.Clear();
+            foreach (var item in audit.Classes)
+            {
+                var display = DisplayName(item.Name, species);
+                Classes.Add(new ClassifierClassItem(
+                    item.Name,
+                    display,
+                    item.Count,
+                    !excluded.Contains(item.Name),
+                    OnClassIncludedChanged));
+            }
+        }
+        finally
+        {
+            _loadingClasses = false;
         }
 
-        ClassesSummary = audit.Classes.Count == 0
-            ? "Классы не размечены"
-            : string.Join(" · ", audit.Classes.Select(item => $"{DisplayName(item.Name, species)}: {item.Count}"));
+        ClassesSummary = BuildClassesSummary();
         UpdateCanTrainNow();
     }
+
+    private void OnClassIncludedChanged()
+    {
+        if (_loadingClasses)
+        {
+            return;
+        }
+
+        ClassesSummary = BuildClassesSummary();
+        OnPropertyChanged(nameof(IncludedClasses));
+        OnPropertyChanged(nameof(ExcludedFolders));
+        UpdateCanTrainNow();
+        StatusText = CanTrainNow
+            ? "Можно обучать классификатор."
+            : "Нужно минимум 2 включённых вида и по 10 кропов на вид.";
+
+        if (!IsTraining)
+        {
+            _ = SaveExcludedFoldersAsync();
+        }
+    }
+
+    private string BuildClassesSummary()
+    {
+        var included = IncludedClasses;
+        var excluded = Classes
+            .Where(item => !item.IsIncluded)
+            .Select(item => item.DisplayName)
+            .ToList();
+
+        var includedText = included.Count == 0
+            ? "В обучении: нет видов"
+            : $"В обучении: видов {included.Count} · {included.Sum(item => item.Count)} кропов";
+        return excluded.Count == 0
+            ? includedText
+            : includedText + " · исключены: " + string.Join(", ", excluded);
+    }
+
+    private async Task SaveExcludedFoldersAsync()
+    {
+        await _exclusionSaveGate.WaitAsync();
+        try
+        {
+            var current = _settings.Current.Clone();
+            current.Species ??= new SpeciesSettings();
+            current.Species.ExcludedFolders = ExcludedFolders.ToList();
+            await _settings.SaveAsync(current);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(exception, "Не удалось сохранить исключённые виды");
+        }
+        finally
+        {
+            _exclusionSaveGate.Release();
+        }
+    }
+
+    public IReadOnlyList<ClassifierClassItem> IncludedClasses =>
+        Classes.Where(item => item.IsIncluded).ToList();
+
+    public IReadOnlyList<string> ExcludedFolders =>
+        Classes.Where(item => !item.IsIncluded).Select(item => item.FolderName).ToList();
 
     private async Task CheckEnvironmentAsync(bool appendLog)
     {
@@ -496,7 +631,10 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
     }
 
     private void UpdateCanTrainNow()
-        => CanTrainNow = !IsTraining && !IsBusy && _audit is { CanTrain: true } && IsEnvironmentReady;
+        => CanTrainNow = !IsTraining && !IsBusy &&
+                         IsEnvironmentReady &&
+                         IncludedClasses.Count >= 2 &&
+                         IncludedClasses.All(item => item.Count >= 10);
 
     private static double? Find(IReadOnlyDictionary<string, double> metrics, string key)
         => metrics.TryGetValue(key, out var value) ? value : null;
@@ -618,4 +756,37 @@ public sealed partial class ClassifierViewModel : ObservableObject, IDisposable
         UpdateCanTrainNow();
         TrainCommand.NotifyCanExecuteChanged();
     }
+}
+
+/// <summary>Вид в списке обучения с галочкой «участвует».</summary>
+public sealed partial class ClassifierClassItem : ObservableObject
+{
+    private readonly Action _includedChanged;
+
+    public ClassifierClassItem(
+        string folderName,
+        string displayName,
+        int count,
+        bool isIncluded,
+        Action includedChanged)
+    {
+        FolderName = folderName;
+        DisplayName = displayName;
+        Count = count;
+        _isIncluded = isIncluded;
+        _includedChanged = includedChanged;
+    }
+
+    public string FolderName { get; }
+
+    public string DisplayName { get; }
+
+    public int Count { get; }
+
+    public string Display => $"{DisplayName}: {Count}";
+
+    [ObservableProperty]
+    private bool _isIncluded;
+
+    partial void OnIsIncludedChanged(bool value) => _includedChanged();
 }

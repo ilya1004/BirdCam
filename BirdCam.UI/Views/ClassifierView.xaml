@@ -37,10 +37,16 @@
                         <TextBlock Text="{Binding EnvironmentText}" Style="{StaticResource Muted}" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding SplitText}" Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
                         <TextBlock Text="{Binding ClassesSummary}" Style="{StaticResource Muted}" Margin="0,4,0,0" TextWrapping="Wrap" />
-                        <ItemsControl ItemsSource="{Binding Classes}" Margin="0,4,0,0">
+                        <TextBlock Text="Виды для обучения — снимите галочку, чтобы исключить вид:"
+                                   Style="{StaticResource Muted}"
+                                   Margin="0,8,0,3" />
+                        <ItemsControl ItemsSource="{Binding Classes}" Margin="0,0,0,4">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <TextBlock Text="{Binding Display}" Foreground="{StaticResource TextBrush}" Margin="0,1" />
+                                    <CheckBox Content="{Binding Display}"
+                                              IsChecked="{Binding IsIncluded}"
+                                              Foreground="{StaticResource TextBrush}"
+                                              Margin="0,3" />
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -153,6 +159,74 @@
                                    Style="{StaticResource Muted}"
                                    TextWrapping="Wrap"
                                    Margin="0,8,0,0" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Card}">
+                    <StackPanel>
+                        <TextBlock Text="Версии моделей" Style="{StaticResource H2}" />
+                        <TextBlock Text="{Binding HistorySummary}"
+                                   Style="{StaticResource Muted}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,4,0,0" />
+                        <TextBlock Text="{Binding HistoryOpenHint}"
+                                   Style="{StaticResource Muted}"
+                                   FontFamily="Cascadia Mono, Consolas"
+                                   FontSize="10.5"
+                                   TextWrapping="Wrap"
+                                   Margin="0,3,0,8" />
+                        <ItemsControl ItemsSource="{Binding ModelVersions}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="#0B0E13"
+                                            BorderBrush="{StaticResource BorderBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="10,8"
+                                            Margin="0,0,0,7">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding TrainedAtText}"
+                                                       Foreground="{StaticResource TextBrush}"
+                                                       FontWeight="SemiBold" />
+                                            <TextBlock Text="{Binding ClassesText}"
+                                                       Foreground="{StaticResource AccentBrush}"
+                                                       FontSize="11.5"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,3,0,0" />
+                                            <TextBlock Text="{Binding ParametersText}"
+                                                       Style="{StaticResource Muted}"
+                                                       FontSize="10.5"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,2,0,0" />
+                                            <TextBlock Text="{Binding ImagesText}"
+                                                       Style="{StaticResource Muted}"
+                                                       FontSize="10.5"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,2,0,0" />
+                                            <TextBlock Text="{Binding ExcludedText}"
+                                                       Style="{StaticResource Muted}"
+                                                       FontSize="10.5"
+                                                       TextWrapping="Wrap"
+                                                       Margin="0,2,0,0" />
+                                            <TextBlock Text="{Binding InstalledText}"
+                                                       Foreground="{StaticResource TextBrush}"
+                                                       FontSize="10.5"
+                                                       Margin="0,4,0,0" />
+                                            <TextBlock Text="{Binding ModelFileName}"
+                                                       Style="{StaticResource Muted}"
+                                                       FontSize="10"
+                                                       FontFamily="Cascadia Mono, Consolas"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       Margin="0,2,0,0" />
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                        <Button Content="Открыть history.json"
+                                Command="{Binding OpenModelHistoryCommand}"
+                                HorizontalAlignment="Left"
+                                Margin="0,4,0,0" />
                     </StackPanel>
                 </Border>
             </StackPanel>

@@ -44,6 +44,7 @@ public interface ISpeciesDatasetService
 
     Task<SpeciesSplitResult> PrepareSplitAsync(
         double validationPercent,
+        IReadOnlyCollection<string>? excludedFolders = null,
         CancellationToken cancellationToken = default);
 }
 
@@ -104,6 +105,22 @@ public interface ISpeciesTrainingRunner
         CancellationToken cancellationToken = default);
 }
 
+/// <summary>История обученных и установленных версий классификатора.</summary>
+public interface ISpeciesModelHistory
+{
+    Task<IReadOnlyList<SpeciesModelVersion>> GetAllAsync(CancellationToken cancellationToken = default);
+
+    Task<SpeciesModelVersion> RecordTrainingAsync(
+        SpeciesTrainingRecord record,
+        CancellationToken cancellationToken = default);
+
+    Task<SpeciesModelVersion?> RecordInstallAsync(
+        string modelFileName,
+        string sourceOnnxPath,
+        IReadOnlyList<SpeciesModelClassUsage> classes,
+        CancellationToken cancellationToken = default);
+}
+
 /// <summary>Сценарий классификатора вида: разметка, обучение, установка.</summary>
 public interface ISpeciesTrainingService
 {
@@ -127,6 +144,7 @@ public interface ISpeciesTrainingService
 
     Task<SpeciesSplitResult> PrepareSplitAsync(
         double validationPercent,
+        IReadOnlyCollection<string>? excludedFolders = null,
         CancellationToken cancellationToken = default);
 
     Task<TrainingEnvironment> DetectEnvironmentAsync(CancellationToken cancellationToken = default);
@@ -138,5 +156,8 @@ public interface ISpeciesTrainingService
 
     Task<SpeciesModelInstallResult> InstallAsync(
         string onnxPath,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<SpeciesModelVersion>> GetModelVersionsAsync(
         CancellationToken cancellationToken = default);
 }
